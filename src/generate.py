@@ -209,6 +209,7 @@ def render(fact,audio,scene_durations):
     scene_files=[]
     queries=fact.get("visual_queries",[])
     visual_paths=fetch_commons_images(queries,OUT/"assets") if queries else []
+    credits_path=OUT/"assets"/"ATTRIBUTION.json"
     usable=sum(1 for item in visual_paths if item and Path(item).exists())
     minimum=max(3,math.ceil(len(fact["scenes"])*0.6))
     if usable<minimum:
