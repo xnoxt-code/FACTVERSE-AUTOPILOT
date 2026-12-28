@@ -60,7 +60,7 @@ def fetch_commons_images(queries, outdir):
         page,info,meta,thumb,license_name=chosen
         try:
             req=urllib.request.Request(thumb,headers={"User-Agent":USER_AGENT})
-            with urllib.request.urlopen(req,timeout=25) as response:
+            with urllib.request.urlopen(req,timeout=12) as response:
                 raw=response.read()
             target=outdir/f"visual_{index:02d}.jpg"
             temp=outdir/f"visual_{index:02d}.download"
