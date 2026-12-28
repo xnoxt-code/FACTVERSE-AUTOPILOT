@@ -33,7 +33,7 @@ def main():
         "description": str(data.get("description", "FACTVERSE — Duniya Ke Ansune Raaz"))[:5000],
         "tags": list(dict.fromkeys([str(t).lstrip("#")[:100] for t in data.get("hashtags", [])] + ["FACTVERSE", "Hindi Facts", "Mystery Shorts"]))[:20],
         "categoryId": "27"},
-        "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": True}}
+        "status": {"privacyStatus": privacy}}
     media = MediaFileUpload(str(video), mimetype="video/mp4", chunksize=8*1024*1024, resumable=True)
     req = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
     response = None
