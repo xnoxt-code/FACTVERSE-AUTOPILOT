@@ -224,7 +224,7 @@ def render(fact,audio,scene_durations):
     n=len(scene_files); pieces=[f"[{i}:v]scale=1200:2134,crop=1080:1920,zoompan=z='min(zoom+0.0007,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS[v{i}]" for i in range(n)]
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
     subtitle_path=(OUT/"captions.srt").as_posix()
-    fc+=f";[vbase]subtitles='{subtitle_path}':force_style='FontName=Noto Sans Devanagari,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=220'[vfinal]'
+    fc += ";[vbase]subtitles='" + subtitle_path + "':force_style='FontName=Noto Sans Devanagari,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=220'[vfinal]"
     fc+=f";[{n}:a]volume=1.0[voice];[{n+1}:a]volume=0.025,lowpass=f=160[amb];[voice][amb]amix=inputs=2:duration=first:dropout_transition=2[aout]"
     output=OUT/"FACTVERSE_SHORT.mp4"
     cmd += ["-filter_complex",fc,"-map","[vbase]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
