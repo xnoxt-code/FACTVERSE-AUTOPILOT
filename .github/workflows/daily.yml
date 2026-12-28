@@ -59,9 +59,16 @@ jobs:
         run: python -m src.upload_youtube
       - name: Add run summary
         if: success()
+        env:
+          YOUTUBE_UPLOAD_CONFIGURED: ${{ secrets.YOUTUBE_CLIENT_ID != '' && secrets.YOUTUBE_CLIENT_SECRET != '' && secrets.YOUTUBE_REFRESH_TOKEN != '' }}
         run: |
           echo "## FACTVERSE render successful" >> "$GITHUB_STEP_SUMMARY"
           echo "The MP4, thumbnail, script, captions and quality report are attached as the FACTVERSE-Daily-Short artifact." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$YOUTUBE_UPLOAD_CONFIGURED" = "true" ]; then
+            echo "YouTube upload credentials: configured; check the upload step above for its result." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "YouTube upload: SKIPPED — configure YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET and YOUTUBE_REFRESH_TOKEN in repository Actions secrets." >> "$GITHUB_STEP_SUMMARY"
+          fi
           cat output/quality_report.json >> "$GITHUB_STEP_SUMMARY"
       - name: Persist topic rotation only after artifact upload succeeds
         if: success()
