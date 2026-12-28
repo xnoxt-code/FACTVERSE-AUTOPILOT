@@ -1,4 +1,4 @@
-import argparse, asyncio, json, math, random, subprocess
+import argparse, asyncio, json, math, random, subprocess, re
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageEnhance, ImageOps
 from src.visuals import fetch_commons_images
@@ -96,29 +96,26 @@ def make_scene(fact,text,index,total,path,photo=None):
     if not photo or not Path(photo).exists():
         raise RuntimeError(f"Real-photo quality gate failed: scene {index} has no licensed photograph.")
     raw=Image.open(photo).convert("RGB")
-    im=ImageOps.fit(raw,(W,H),method=Image.Resampling.LANCZOS,centering=(0.5,0.48))
-    # Documentary grade: preserve photographic detail; use restrained contrast and a subtle cinematic vignette.
-    im=ImageEnhance.Color(im).enhance(1.12)
-    im=ImageEnhance.Contrast(im).enhance(1.10)
-    overlay=Image.new("RGBA",(W,H),(0,0,0,0))
-    od=ImageDraw.Draw(overlay)
+    im=ImageOps.fit(raw,(W,H),method=Image.Resampling.LANCZOS,centering=(0.5,0.46))
+    im=ImageEnhance.Color(im).enhance(1.08)
+    im=ImageEnhance.Contrast(im).enhance(1.08)
+    # Keep most of the real photograph visible; reserve only a slim lower subtitle band.
+    overlay=Image.new("RGBA",(W,H),(0,0,0,0)); od=ImageDraw.Draw(overlay)
     for y in range(H):
-        alpha=int(12+145*(y/H)**2)
+        alpha=int(4+75*(y/H)**2)
         od.line((0,y,W,y),fill=(2,5,10,alpha))
-    od.rectangle((0,0,W,270),fill=(0,0,0,78))
+    od.rectangle((0,0,W,180),fill=(0,0,0,65))
+    od.rectangle((0,1500,W,H),fill=(0,0,0,145))
     im=Image.alpha_composite(im.convert("RGBA"),overlay).convert("RGB")
     d=ImageDraw.Draw(im,"RGBA")
-    d.rounded_rectangle((54,66,620,136),radius=22,fill=(8,12,18,175),outline=(211,169,96,180),width=2)
-    d.text((82,85),"FACTVERSE  /  "+fact["category"],font=get_latin_font(25,True),fill=(255,255,255,255))
-    d.text((72,174),f"FIELD REPORT  {index:02d}  /  {total:02d}",font=get_latin_font(24,True),fill=(255,220,157,255),stroke_width=2,stroke_fill=(0,0,0,170))
-    # Keep the photographic subject visible; use a compact documentary caption panel.
-    d.rounded_rectangle((48,1370,1032,1645),radius=28,fill=(3,7,12,195),outline=(209,166,91,165),width=2)
-    font=get_font(43,True); lines=wrap(d,text,font,880); y=1505-len(lines)*62//2
+    d.text((55,62),"FACTVERSE",font=get_latin_font(30,True),fill=(255,255,255,245),stroke_width=2,stroke_fill=(0,0,0,180))
+    d.text((55,111),fact["category"],font=get_latin_font(19,True),fill=(238,198,128,245),stroke_width=1,stroke_fill=(0,0,0,180))
+    d.text((W-190,70),f"{index:02d}/{total:02d}",font=get_latin_font(22,True),fill=(255,255,255,230),stroke_width=1,stroke_fill=(0,0,0,180))
+    # Subtitle-safe area, no large text card obscuring the photograph.
+    d.rounded_rectangle((44,1530,1036,1775),radius=20,fill=(0,0,0,105),outline=(255,255,255,45),width=1)
+    font=get_font(37,True); lines=wrap(d,text,font,900); y=1650-len(lines)*54//2
     for line in lines:
-        d.text((96,y),line,font=font,fill=(255,252,244,255),stroke_width=1,stroke_fill=(0,0,0,255)); y+=62
-    d.text((72,1780),"DUNIYA KE ANSUNE RAAZ",font=get_latin_font(27,True),fill=(245,211,151,255),stroke_width=2,stroke_fill=(0,0,0,180))
-    d.rounded_rectangle((72,1850,1008,1860),radius=5,fill=(255,255,255,90))
-    d.rounded_rectangle((72,1850,72+int(936*index/total),1860),radius=5,fill=(225,177,92,255))
+        d.text((90,y),line,font=font,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,220)); y+=54
     im.save(path,quality=96)
 async def create_voice_segments(scenes,directory):
     try: import edge_tts
@@ -182,11 +179,22 @@ def stamp(seconds):
     return f"{h:02}:{m:02}:{s:02},{ms:03}"
 
 def make_srt(scenes,durations,path):
-    elapsed=0.0; rows=[]
-    for i,(scene,duration) in enumerate(zip(scenes,durations),1):
-        rows.append(f"{i}\n{stamp(elapsed)} --> {stamp(elapsed+duration)}\n{scene}\n"); elapsed+=duration
-    path.write_text("\n".join(rows),encoding="utf-8",newline="\n")
-
+    elapsed=0.0; rows=[]; counter=1
+    for scene,duration in zip(scenes,durations):
+        # Split narration into short readable phrases and estimate timing proportionally.
+        phrases=[]
+        for sentence in re.split(r"(?<=[।!?])\\s+",scene.strip()):
+            words=sentence.split()
+            while words:
+                phrases.append(" ".join(words[:5])); words=words[5:]
+        if not phrases: phrases=[scene.strip()]
+        weights=[max(1,len(x.split())) for x in phrases]; total=sum(weights); local=0.0
+        for phrase,weight in zip(phrases,weights):
+            span=duration*weight/total
+            rows.append(f"{counter}\\n{stamp(elapsed+local)} --> {stamp(elapsed+local+span)}\\n{phrase}\\n")
+            counter+=1; local+=span
+        elapsed+=duration
+    path.write_text("\\n".join(rows),encoding="utf-8",newline="\\n")
 def make_thumbnail(fact,scene_file,path):
     thumb=Image.new("RGB",(1280,720),(5,8,17))
     bg=Image.open(scene_file).convert("RGB").resize((1280,720)).filter(ImageFilter.GaussianBlur(9)); thumb.paste(bg,(0,0))
@@ -227,13 +235,13 @@ def render(fact,audio,scene_durations):
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
     for p,sd in zip(scene_files,scene_durations):
         cmd += ["-loop","1","-framerate","30","-t",f"{sd:.4f}","-i",str(p)]
-    cmd += ["-i",str(audio),"-f","lavfi","-i",f"sine=frequency=48:sample_rate=44100:duration={duration:.3f}"]
+    cmd += ["-i",str(audio)]
     n=len(scene_files)
     pieces=[f"[{i}:v]scale=1200:2134,crop=1080:1920,zoompan=z='min(zoom+0.0009,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.18,fade=t=out:st={max(0,scene_durations[i]-0.18):.4f}:d=0.18[v{i}]" for i in range(n)]
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
     subtitle_path=(OUT/"captions.srt").as_posix()
     fc += ";[vbase]subtitles='"+subtitle_path+"':force_style='FontName=Noto Sans Devanagari,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=250'[vfinal]"
-    fc+=f";[{n}:a]loudnorm=I=-16:TP=-1.5:LRA=11[voice];[{n+1}:a]volume=0.012,lowpass=f=110[amb];[voice][amb]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
+    fc+=f";[{n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10,alimiter=limit=0.95[aout]"
     output=OUT/"FACTVERSE_SHORT.mp4"
     cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd)
