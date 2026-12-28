@@ -119,7 +119,7 @@ def make_scene(fact,text,index,total,path,photo=None):
 async def create_voice_segments(scenes,directory):
     try: import edge_tts
     except ImportError as exc: raise RuntimeError("edge-tts is not installed. Install requirements.txt before live Hindi voice generation.") from exc
-    directory.mkdir(parents=True,exist_ok=True); selected_voice="hi-IN-MadhurNeural"
+    directory.mkdir(parents=True,exist_ok=True); selected_voice="hi-IN-MadhurNeural"; voice_mode=selected_voice
     for index,text in enumerate(scenes,1):
         path=directory/f"voice_scene_{index:02d}.mp3"; last=None
         voices=[selected_voice]+(["hi-IN-SwaraNeural"] if selected_voice!="hi-IN-SwaraNeural" else [])
@@ -129,7 +129,7 @@ async def create_voice_segments(scenes,directory):
                 try:
                     await edge_tts.Communicate(text,voice_name,rate="-5%",volume="+0%").save(str(path))
                     if not path.exists() or path.stat().st_size<5000: raise RuntimeError("TTS returned an empty or unusually small audio segment.")
-                    selected_voice=voice_name; succeeded=True; break
+                    selected_voice=voice_name; voice_mode=voice_name; succeeded=True; break
                 except Exception as exc:
                     last=exc
                     if attempt<2: await asyncio.sleep(2*attempt)
@@ -140,7 +140,7 @@ async def create_voice_segments(scenes,directory):
                 from gtts import gTTS
                 gTTS(text=text,lang="hi",slow=False).save(str(path))
                 if path.exists() and path.stat().st_size>3000:
-                    selected_voice="Google TTS Hindi (fallback)"
+                    voice_mode="Google TTS Hindi (fallback)"
                     succeeded=True
             except Exception as exc:
                 last=exc
@@ -157,10 +157,10 @@ async def create_voice_segments(scenes,directory):
                 wav_path.unlink(missing_ok=True)
                 if not path.exists() or path.stat().st_size<3000:
                     raise RuntimeError("Offline Hindi fallback produced an empty audio segment.")
-                selected_voice="espeak-ng Hindi (offline fallback)"
+                voice_mode="espeak-ng Hindi (offline fallback)"
             except Exception as fallback_error:
                 raise RuntimeError(f"Both neural Hindi TTS and offline fallback failed on scene {index}. Edge TTS: {last}; offline fallback: {fallback_error}")
-    return selected_voice
+    return voice_mode
 
 def combine_audio_segments(paths,output):
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
@@ -251,7 +251,7 @@ def main():
     else: voice=asyncio.run(create_voice_segments(scenes,segment_dir))
     durations=[probe_duration(p) for p in paths]; audio=OUT/"voice.mp3"; combine_audio_segments(paths,audio); duration=probe_duration(audio)
     if not 25<=duration<=75: raise RuntimeError(f"Voiceover duration {duration:.1f}s is outside accepted 25–75s range.")
-    report=render(fact,audio,durations); report["voice_mode"]=voice if args.mock_audio else f"Edge TTS {voice}"
+    report=render(fact,audio,durations); report["voice_mode"]=voice
     (OUT/"quality_report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     cursor.write_text(str((idx+1)%len(facts))+"\n",encoding="utf-8")
     print("SUCCESS: "+json.dumps(report,ensure_ascii=False))
