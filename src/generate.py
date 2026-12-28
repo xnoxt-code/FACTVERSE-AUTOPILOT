@@ -93,13 +93,19 @@ def draw_subject(draw, fact_id, center=(800,520)):
     else: draw.ellipse((x-140,y-140,x+140,y+140),outline=gold,width=6)
 
 def make_scene(fact,text,index,total,path,photo=None):
-    if not photo or not Path(photo).exists():
-        raise RuntimeError(f"Real-photo quality gate failed: scene {index} has no licensed photograph.")
-    raw=Image.open(photo).convert("RGB")
-    im=ImageOps.fit(raw,(W,H),method=Image.Resampling.LANCZOS,centering=(0.5,0.46))
-    im=ImageEnhance.Color(im).enhance(1.08)
-    im=ImageEnhance.Contrast(im).enhance(1.08)
-    # Keep most of the real photograph visible; reserve only a slim lower subtitle band.
+    if photo and Path(photo).exists():
+        raw=Image.open(photo).convert("RGB")
+        im=ImageOps.fit(raw,(W,H),method=Image.Resampling.LANCZOS,centering=(0.5,0.46))
+        im=ImageEnhance.Color(im).enhance(1.08)
+        im=ImageEnhance.Contrast(im).enhance(1.08)
+    else:
+        # Original, license-safe illustrated scene when Commons has no suitable photo.
+        seed=sum(ord(ch) for ch in str(fact.get("id","fact")))+index*31
+        im=gradient(seed)
+        art=ImageDraw.Draw(im,"RGBA")
+        draw_subject(art,fact.get("id",""),center=(540,620))
+        art.rounded_rectangle((85,260,995,1020),radius=44,outline=(214,170,92,95),width=3)
+    # Keep most of the real photograph or original illustration visible; reserve only a slim lower subtitle band.
     overlay=Image.new("RGBA",(W,H),(0,0,0,0)); od=ImageDraw.Draw(overlay)
     for y in range(H):
         alpha=int(4+75*(y/H)**2)
@@ -236,9 +242,12 @@ def render(fact,audio,scene_durations):
     if len(queries)<len(fact["scenes"]):
         raise RuntimeError("Real-photo quality gate failed: each narration scene needs its own visual query.")
     visual_paths=fetch_commons_images(queries,OUT/"assets")
+    if len(visual_paths)<len(fact["scenes"]):
+        visual_paths += [None] * (len(fact["scenes"])-len(visual_paths))
+    visual_paths=visual_paths[:len(fact["scenes"])]
+    photo_count=sum(1 for p in visual_paths if p and Path(p).exists())
+    illustrated_count=len(visual_paths)-photo_count
     credits_path=OUT/"assets"/"ATTRIBUTION.json"
-    if len(visual_paths)<len(fact["scenes"]) or any(not p or not Path(p).exists() for p in visual_paths[:len(fact["scenes"])]):
-        raise RuntimeError("Real-photo quality gate failed: not enough distinct licensed real photographs were found. No illustrated substitute will be used; retry the workflow.")
     for i,txt in enumerate(fact["scenes"],1):
         p=OUT/f"scene{i:02}.png"
         make_scene(fact,txt,i,len(fact["scenes"]),p,visual_paths[i-1])
@@ -270,10 +279,10 @@ def render(fact,audio,scene_durations):
     if output.stat().st_size<250000: raise RuntimeError("Quality check failed: MP4 file is unexpectedly small.")
     if not credits_path.exists(): raise RuntimeError("Quality check failed: real-photo attribution file is missing.")
     credits=json.loads(credits_path.read_text(encoding="utf-8"))
-    if len(credits)<len(scene_files): raise RuntimeError("Quality check failed: not every real photograph has attribution metadata.")
+    if len(credits)<photo_count: raise RuntimeError("Quality check failed: not every downloaded photograph has attribution metadata.")
     if not all(p.exists() and p.stat().st_size>10000 for p in scene_files):
         raise RuntimeError("Quality check failed: one or more scene image files are missing or too small.")
-    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":len(scene_files),"illustrated_scenes":0,"total_scenes":len(scene_files),"visual_mode":"real licensed Wikimedia Commons photographs only; no illustration fallback","quality_check":"PASS — audio/video streams, duration, resolution, scene assets and photo attributions verified"}
+    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"visual_mode":"licensed Wikimedia Commons photographs where available; original vector illustrations fill missing scenes","quality_check":"PASS — audio/video streams, duration, resolution, scene assets and available photo attributions verified"}
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--mock-audio",action="store_true",help="Local render test only; uses synthetic audio, not Hindi TTS."); args=parser.parse_args()
     OUT.mkdir(exist_ok=True); facts=json.loads((ROOT/"data/facts.json").read_text(encoding="utf-8")); validate_facts(facts)
