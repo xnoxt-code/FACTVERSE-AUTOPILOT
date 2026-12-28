@@ -38,7 +38,7 @@ def fetch_commons_images(queries, outdir):
                     allowed=("public domain","cc0","cc by","creativecommons.org/licenses/by/")
                     if not any(x in plain for x in allowed) and not any(x in url_license for x in allowed):
                         continue
-                    thumb=info.get("thumburl") or info.get("url")
+                    mime=info.get("mime","").lower()\n                    if mime not in ("image/jpeg","image/png","image/webp"):\n                        continue\n                    thumb=info.get("thumburl") or info.get("url")
                     if thumb and thumb not in seen:
                         chosen=(page,info,meta,thumb,license_name or license_url)
                         break
