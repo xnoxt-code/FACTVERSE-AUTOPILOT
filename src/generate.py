@@ -301,12 +301,11 @@ def render(fact,audio,scene_durations):
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
     subtitle_path=(OUT/"captions.srt").as_posix()
     fc += ";[vbase]subtitles='"+subtitle_path+"':force_style='FontName=Noto Sans Devanagari,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=250'[vfinal]"
-    fc+=f";[{n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10,alimiter=limit=0.95[aout]"
     output=OUT/"FACTVERSE_SHORT.mp4"
     music=OUT/"ambient_music.m4a"
     create_ambient_music(duration,music)
     cmd += ["-i",str(music)]
-    fc+=f";[{n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10,asplit=2[voicecheck][voicebed];[{n+1}:a]volume=0.10[amb];[voicebed][amb]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
+    fc+=f";[{n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10[voicebed];[{n+1}:a]volume=0.10[amb];[voicebed][amb]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
     cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd)
     make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
