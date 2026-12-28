@@ -1,6 +1,7 @@
 import argparse, asyncio, json, math, random, subprocess
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageEnhance, ImageOps
+from src.visuals import fetch_commons_images
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output"
@@ -91,12 +92,20 @@ def draw_subject(draw, fact_id, center=(800,520)):
         draw.ellipse((x-205,y-15,x-185,y+5),fill=(255,245,225,255))
     else: draw.ellipse((x-140,y-140,x+140,y+140),outline=gold,width=6)
 
-def make_scene(fact,text,index,total,path):
-    im=gradient(index+sum(ord(c) for c in fact["id"])); d=ImageDraw.Draw(im,"RGBA")
+def make_scene(fact,text,index,total,path,photo=None):
+    if photo and Path(photo).exists():
+        raw=Image.open(photo).convert("RGB")
+        im=ImageOps.fit(raw,(W,H),method=Image.Resampling.LANCZOS)
+        im=ImageEnhance.Color(im).enhance(1.18)
+        im=Image.blend(im,Image.new("RGB",(W,H),(2,5,12)),0.52)
+        im=im.filter(ImageFilter.GaussianBlur(0.6))
+    else:
+        im=gradient(index+sum(ord(c) for c in fact["id"]))
+    d=ImageDraw.Draw(im,"RGBA")
     d.rounded_rectangle((66,85,550,160),radius=28,fill=(165,117,54,230))
     d.text((95,102),"FACTVERSE  /  "+fact["category"],font=get_latin_font(25,True),fill=(255,255,255,255))
     d.text((76,220),f"CASE FILE  {index:02d}  /  {total:02d}",font=get_latin_font(29,True),fill=(225,185,112,255))
-    draw_subject(d,fact["id"],(800,520))
+    if not (photo and Path(photo).exists()): draw_subject(d,fact["id"],(800,520))
     d.rounded_rectangle((58,920,1022,1510),radius=36,fill=(4,8,17,225),outline=(192,148,76,170),width=3)
     f=get_font(52,True); lines=wrap(d,text,f,850); y=1215-len(lines)*78//2
     for line in lines:
@@ -188,8 +197,11 @@ def validate_facts(facts):
 
 def render(fact,audio,scene_durations):
     scene_files=[]
+    queries=fact.get("visual_queries",[])
+    visual_paths=fetch_commons_images(queries,OUT/"assets") if queries else []
     for i,txt in enumerate(fact["scenes"],1):
-        p=OUT/f"scene{i:02}.png"; make_scene(fact,txt,i,len(fact["scenes"]),p); scene_files.append(p)
+        photo=visual_paths[i-1] if i-1<len(visual_paths) else None
+        p=OUT/f"scene{i:02}.png"; make_scene(fact,txt,i,len(fact["scenes"]),p,photo); scene_files.append(p)
     make_srt(fact["scenes"],scene_durations,OUT/"captions.srt")
     duration=sum(scene_durations); cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
     for p,sd in zip(scene_files,scene_durations): cmd += ["-loop","1","-framerate","30","-t",f"{sd:.4f}","-i",str(p)]
@@ -206,7 +218,7 @@ def render(fact,audio,scene_durations):
     if (video.get("width"),video.get("height"))!=(1080,1920): raise RuntimeError("Quality check failed: expected 1080x1920 video.")
     if abs(vd-duration)>1.0: raise RuntimeError(f"Quality check failed: audio/video duration mismatch ({duration:.2f}s vs {vd:.2f}s).")
     if output.stat().st_size<100000: raise RuntimeError("Quality check failed: MP4 file is unexpectedly small.")
-    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"quality_check":"PASS — audio/video streams, duration and resolution verified"}
+    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":sum(1 for p in visual_paths if p and Path(p).exists()),"total_scenes":len(scene_files),"quality_check":"PASS — audio/video streams, duration and resolution verified"}
 
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--mock-audio",action="store_true",help="Local render test only; uses synthetic audio, not Hindi TTS."); args=parser.parse_args()
