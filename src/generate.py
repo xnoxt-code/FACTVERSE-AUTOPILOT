@@ -93,29 +93,33 @@ def draw_subject(draw, fact_id, center=(800,520)):
     else: draw.ellipse((x-140,y-140,x+140,y+140),outline=gold,width=6)
 
 def make_scene(fact,text,index,total,path,photo=None):
-    if photo and Path(photo).exists():
-        raw=Image.open(photo).convert("RGB")
-        im=ImageOps.fit(raw,(W,H),method=Image.Resampling.LANCZOS)
-        im=ImageEnhance.Color(im).enhance(1.18)
-        im=Image.blend(im,Image.new("RGB",(W,H),(2,5,12)),0.52)
-        im=im.filter(ImageFilter.GaussianBlur(0.6))
-    else:
-        im=gradient(index+sum(ord(c) for c in fact["id"]))
+    if not photo or not Path(photo).exists():
+        raise RuntimeError(f"Real-photo quality gate failed: scene {index} has no licensed photograph.")
+    raw=Image.open(photo).convert("RGB")
+    im=ImageOps.fit(raw,(W,H),method=Image.Resampling.LANCZOS,centering=(0.5,0.48))
+    # Documentary grade: preserve photographic detail; use restrained contrast and a subtle cinematic vignette.
+    im=ImageEnhance.Color(im).enhance(1.12)
+    im=ImageEnhance.Contrast(im).enhance(1.10)
+    overlay=Image.new("RGBA",(W,H),(0,0,0,0))
+    od=ImageDraw.Draw(overlay)
+    for y in range(H):
+        alpha=int(12+145*(y/H)**2)
+        od.line((0,y,W,y),fill=(2,5,10,alpha))
+    od.rectangle((0,0,W,270),fill=(0,0,0,78))
+    im=Image.alpha_composite(im.convert("RGBA"),overlay).convert("RGB")
     d=ImageDraw.Draw(im,"RGBA")
-    d.rounded_rectangle((66,85,550,160),radius=28,fill=(165,117,54,230))
-    d.text((95,102),"FACTVERSE  /  "+fact["category"],font=get_latin_font(25,True),fill=(255,255,255,255))
-    d.text((76,220),f"CASE FILE  {index:02d}  /  {total:02d}",font=get_latin_font(29,True),fill=(225,185,112,255))
-    if not (photo and Path(photo).exists()): draw_subject(d,fact["id"],(800,520))
-    d.rounded_rectangle((58,920,1022,1510),radius=36,fill=(4,8,17,225),outline=(192,148,76,170),width=3)
-    f=get_font(52,True); lines=wrap(d,text,f,850); y=1215-len(lines)*78//2
+    d.rounded_rectangle((54,66,620,136),radius=22,fill=(8,12,18,175),outline=(211,169,96,180),width=2)
+    d.text((82,85),"FACTVERSE  /  "+fact["category"],font=get_latin_font(25,True),fill=(255,255,255,255))
+    d.text((72,174),f"FIELD REPORT  {index:02d}  /  {total:02d}",font=get_latin_font(24,True),fill=(255,220,157,255),stroke_width=2,stroke_fill=(0,0,0,170))
+    # Keep the photographic subject visible; use a compact documentary caption panel.
+    d.rounded_rectangle((48,1370,1032,1645),radius=28,fill=(3,7,12,195),outline=(209,166,91,165),width=2)
+    font=get_font(43,True); lines=wrap(d,text,font,880); y=1505-len(lines)*62//2
     for line in lines:
-        d.text((112,y),line,font=f,fill=(250,247,238,255),stroke_width=1,stroke_fill=(0,0,0,255)); y+=78
-    d.text((78,1600),"DUNIYA KE ANSUNE RAAZ",font=get_latin_font(31,True),fill=(224,184,108,255))
-    d.text((78,1785),"FACTVERSE",font=get_latin_font(36,True),fill=(238,238,238,255))
-    d.rounded_rectangle((78,1850,1002,1862),radius=6,fill=(55,55,55,255))
-    d.rounded_rectangle((78,1850,78+int(924*index/total),1862),radius=6,fill=(210,165,87,255))
-    im.save(path,quality=95)
-
+        d.text((96,y),line,font=font,fill=(255,252,244,255),stroke_width=1,stroke_fill=(0,0,0,255)); y+=62
+    d.text((72,1780),"DUNIYA KE ANSUNE RAAZ",font=get_latin_font(27,True),fill=(245,211,151,255),stroke_width=2,stroke_fill=(0,0,0,180))
+    d.rounded_rectangle((72,1850,1008,1860),radius=5,fill=(255,255,255,90))
+    d.rounded_rectangle((72,1850,72+int(936*index/total),1860),radius=5,fill=(225,177,92,255))
+    im.save(path,quality=96)
 async def create_voice_segments(scenes,directory):
     try: import edge_tts
     except ImportError as exc: raise RuntimeError("edge-tts is not installed. Install requirements.txt before live Hindi voice generation.") from exc
@@ -208,41 +212,47 @@ def validate_facts(facts):
 def render(fact,audio,scene_durations):
     scene_files=[]
     queries=fact.get("visual_queries",[])
-    visual_paths=fetch_commons_images(queries,OUT/"assets") if queries else []
+    if len(queries)<len(fact["scenes"]):
+        raise RuntimeError("Real-photo quality gate failed: each narration scene needs its own visual query.")
+    visual_paths=fetch_commons_images(queries,OUT/"assets")
     credits_path=OUT/"assets"/"ATTRIBUTION.json"
-    usable=sum(1 for item in visual_paths if item and Path(item).exists())
-    minimum=max(2,math.ceil(len(fact["scenes"])*0.4))
-    # Commons photos are an optional enhancement, never a hard dependency.
-    # If rate-limited or unavailable, original illustrated scenes are rendered.
-    available_photos=[p for p in visual_paths if p and Path(p).exists()]
+    if len(visual_paths)<len(fact["scenes"]) or any(not p or not Path(p).exists() for p in visual_paths[:len(fact["scenes"])]):
+        raise RuntimeError("Real-photo quality gate failed: not enough distinct licensed real photographs were found. No illustrated substitute will be used; retry the workflow.")
     for i,txt in enumerate(fact["scenes"],1):
-        photo=visual_paths[i-1] if i-1<len(visual_paths) and visual_paths[i-1] and Path(visual_paths[i-1]).exists() else (available_photos[(i-1)%len(available_photos)] if available_photos else None)
-        p=OUT/f"scene{i:02}.png"; make_scene(fact,txt,i,len(fact["scenes"]),p,photo); scene_files.append(p)
+        p=OUT/f"scene{i:02}.png"
+        make_scene(fact,txt,i,len(fact["scenes"]),p,visual_paths[i-1])
+        scene_files.append(p)
     make_srt(fact["scenes"],scene_durations,OUT/"captions.srt")
-    duration=sum(scene_durations); cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
-    for p,sd in zip(scene_files,scene_durations): cmd += ["-loop","1","-framerate","30","-t",f"{sd:.4f}","-i",str(p)]
-    cmd += ["-i",str(audio),"-f","lavfi","-i",f"sine=frequency=55:sample_rate=44100:duration={duration:.3f}"]
-    n=len(scene_files); pieces=[f"[{i}:v]scale=1200:2134,crop=1080:1920,zoompan=z='min(zoom+0.0007,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS[v{i}]" for i in range(n)]
+    duration=sum(scene_durations)
+    cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
+    for p,sd in zip(scene_files,scene_durations):
+        cmd += ["-loop","1","-framerate","30","-t",f"{sd:.4f}","-i",str(p)]
+    cmd += ["-i",str(audio),"-f","lavfi","-i",f"sine=frequency=48:sample_rate=44100:duration={duration:.3f}"]
+    n=len(scene_files)
+    pieces=[f"[{i}:v]scale=1200:2134,crop=1080:1920,zoompan=z='min(zoom+0.0009,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.18,fade=t=out:st={max(0,scene_durations[i]-0.18):.4f}:d=0.18[v{i}]" for i in range(n)]
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
     subtitle_path=(OUT/"captions.srt").as_posix()
-    fc += ";[vbase]subtitles='" + subtitle_path + "':force_style='FontName=Noto Sans Devanagari,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=220'[vfinal]"
-    fc+=f";[{n}:a]volume=1.0[voice];[{n+1}:a]volume=0.025,lowpass=f=160[amb];[voice][amb]amix=inputs=2:duration=first:dropout_transition=2[aout]"
+    fc += ";[vbase]subtitles='"+subtitle_path+"':force_style='FontName=Noto Sans Devanagari,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=250'[vfinal]"
+    fc+=f";[{n}:a]loudnorm=I=-16:TP=-1.5:LRA=11[voice];[{n+1}:a]volume=0.012,lowpass=f=110[amb];[voice][amb]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
     output=OUT/"FACTVERSE_SHORT.mp4"
-    cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
-    run(cmd); make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
+    cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
+    run(cmd)
+    make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
     probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","stream=codec_type,width,height","-show_entries","format=duration","-of","json",str(output)],text=True))
-    streams=probe.get("streams",[]); video=next((x for x in streams if x.get("codec_type")=="video"),None); sound=next((x for x in streams if x.get("codec_type")=="audio"),None); vd=float(probe["format"]["duration"])
+    streams=probe.get("streams",[])
+    video=next((x for x in streams if x.get("codec_type")=="video"),None)
+    sound=next((x for x in streams if x.get("codec_type")=="audio"),None)
+    vd=float(probe["format"]["duration"])
     if not video or not sound: raise RuntimeError("Quality check failed: MP4 must contain video and audio streams.")
     if (video.get("width"),video.get("height"))!=(1080,1920): raise RuntimeError("Quality check failed: expected 1080x1920 video.")
     if abs(vd-duration)>1.0: raise RuntimeError(f"Quality check failed: audio/video duration mismatch ({duration:.2f}s vs {vd:.2f}s).")
     if output.stat().st_size<250000: raise RuntimeError("Quality check failed: MP4 file is unexpectedly small.")
-    if not credits_path.exists():
-        credits_path.parent.mkdir(parents=True,exist_ok=True)
-        credits_path.write_text("[]",encoding="utf-8")
+    if not credits_path.exists(): raise RuntimeError("Quality check failed: real-photo attribution file is missing.")
+    credits=json.loads(credits_path.read_text(encoding="utf-8"))
+    if len(credits)<len(scene_files): raise RuntimeError("Quality check failed: not every real photograph has attribution metadata.")
     if not all(p.exists() and p.stat().st_size>10000 for p in scene_files):
-        raise RuntimeError("Quality check failed: one or more scene artwork files are missing or too small.")
-    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":sum(1 for p in visual_paths if p and Path(p).exists()),"illustrated_scenes":len(scene_files)-sum(1 for p in visual_paths if p and Path(p).exists()),"total_scenes":len(scene_files),"visual_mode":"licensed photos where available; original illustrated scene artwork otherwise","quality_check":"PASS — audio/video streams, duration, resolution and scene assets verified"}
-
+        raise RuntimeError("Quality check failed: one or more scene image files are missing or too small.")
+    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":len(scene_files),"illustrated_scenes":0,"total_scenes":len(scene_files),"visual_mode":"real licensed Wikimedia Commons photographs only; no illustration fallback","quality_check":"PASS — audio/video streams, duration, resolution, scene assets and photo attributions verified"}
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--mock-audio",action="store_true",help="Local render test only; uses synthetic audio, not Hindi TTS."); args=parser.parse_args()
     OUT.mkdir(exist_ok=True); facts=json.loads((ROOT/"data/facts.json").read_text(encoding="utf-8")); validate_facts(facts)
@@ -258,8 +268,8 @@ def main():
         for i,w in enumerate(weights): run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","lavfi","-i",f"sine=frequency={220+i*15}:sample_rate=44100:duration={total*w/sum(weights):.3f}","-q:a","5",str(paths[i])])
         voice="synthetic test audio — NOT Hindi TTS"
     else: voice=asyncio.run(create_voice_segments(scenes,segment_dir))
-    if not args.mock_audio and voice.startswith("espeak-ng"):
-        raise RuntimeError("Professional voice check failed: only robotic offline Hindi voice was available. Retry later rather than creating a low-quality Short.")
+    if not args.mock_audio and (voice.startswith("espeak-ng") or voice.startswith("Google TTS")):
+        raise RuntimeError("Neural voice quality check failed: only a fallback voice was available. Retry later rather than creating a low-quality Short.")
     durations=[probe_duration(p) for p in paths]; audio=OUT/"voice.mp3"; combine_audio_segments(paths,audio); duration=probe_duration(audio)
     if not 25<=duration<=75: raise RuntimeError(f"Voiceover duration {duration:.1f}s is outside accepted 25–75s range.")
     report=render(fact,audio,durations); report["voice_mode"]=voice
