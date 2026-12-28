@@ -51,25 +51,12 @@ jobs:
           path: output/
           if-no-files-found: error
           retention-days: 14
-      - name: Upload Short to YouTube (private by default)
-        env:
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          YOUTUBE_PRIVACY_STATUS: private
-        run: python -m src.upload_youtube
       - name: Add run summary
         if: success()
-        env:
-          YOUTUBE_UPLOAD_CONFIGURED: ${{ secrets.YOUTUBE_CLIENT_ID != '' && secrets.YOUTUBE_CLIENT_SECRET != '' && secrets.YOUTUBE_REFRESH_TOKEN != '' }}
         run: |
           echo "## FACTVERSE render successful" >> "$GITHUB_STEP_SUMMARY"
           echo "The MP4, thumbnail, script, captions and quality report are attached as the FACTVERSE-Daily-Short artifact." >> "$GITHUB_STEP_SUMMARY"
-          if [ "$YOUTUBE_UPLOAD_CONFIGURED" = "true" ]; then
-            echo "YouTube upload credentials: configured; check the upload step above for its result." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "YouTube upload: SKIPPED — configure YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET and YOUTUBE_REFRESH_TOKEN in repository Actions secrets." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          echo "YouTube auto-upload: DISABLED by design. Download the generated MP4 artifact and upload it manually when ready." >> "$GITHUB_STEP_SUMMARY"
           cat output/quality_report.json >> "$GITHUB_STEP_SUMMARY"
       - name: Persist topic rotation only after artifact upload succeeds
         if: success()
