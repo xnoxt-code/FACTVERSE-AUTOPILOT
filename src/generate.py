@@ -118,50 +118,42 @@ def make_scene(fact,text,index,total,path,photo=None):
         d.text((90,y),line,font=font,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,220)); y+=54
     im.save(path,quality=96)
 async def create_voice_segments(scenes,directory):
-    try: import edge_tts
-    except ImportError as exc: raise RuntimeError("edge-tts is not installed. Install requirements.txt before live Hindi voice generation.") from exc
-    directory.mkdir(parents=True,exist_ok=True); selected_voice="hi-IN-MadhurNeural"; voice_mode=selected_voice
+    """Bunty-inspired delivery using a free Hindi neural voice.
+
+    This is NOT vidIQ's proprietary Bunty voice. It uses Microsoft's Edge
+    Hindi neural voice with a brisk, crisp delivery preset.
+    """
+    import os
+    try:
+        import edge_tts
+    except ImportError as exc:
+        raise RuntimeError("edge-tts is not installed. Install requirements.txt.") from exc
+
+    directory.mkdir(parents=True,exist_ok=True)
+    selected_voice = os.environ.get("FACTVERSE_TTS_VOICE","hi-IN-MadhurNeural")
+    rate = os.environ.get("FACTVERSE_TTS_RATE","+8%")
+    pitch = os.environ.get("FACTVERSE_TTS_PITCH","+2Hz")
+    volume = os.environ.get("FACTVERSE_TTS_VOLUME","+5%")
+    if selected_voice != "hi-IN-MadhurNeural":
+        raise RuntimeError("Unsupported FACTVERSE_TTS_VOICE. Use hi-IN-MadhurNeural for the validated Hindi preset.")
+
     for index,text in enumerate(scenes,1):
-        path=directory/f"voice_scene_{index:02d}.mp3"; last=None
-        voices=[selected_voice]+(["hi-IN-SwaraNeural"] if selected_voice!="hi-IN-SwaraNeural" else [])
-        succeeded=False
-        for voice_name in voices:
-            for attempt in range(1,3):
-                try:
-                    await edge_tts.Communicate(text,voice_name,rate="-5%",volume="+0%").save(str(path))
-                    if not path.exists() or path.stat().st_size<5000: raise RuntimeError("TTS returned an empty or unusually small audio segment.")
-                    selected_voice=voice_name; voice_mode=voice_name; succeeded=True; break
-                except Exception as exc:
-                    last=exc
-                    if attempt<2: await asyncio.sleep(2*attempt)
-            if succeeded: break
-        if not succeeded:
-            # Secondary online fallback: Google Translate TTS Hindi, usually more natural than eSpeak.
+        path=directory/f"voice_scene_{index:02d}.mp3"
+        last_error=None
+        for attempt in range(1,4):
             try:
-                from gtts import gTTS
-                gTTS(text=text,lang="hi",slow=False).save(str(path))
-                if path.exists() and path.stat().st_size>3000:
-                    voice_mode="Google TTS Hindi (fallback)"
-                    succeeded=True
+                await edge_tts.Communicate(text, selected_voice, rate=rate, pitch=pitch, volume=volume).save(str(path))
+                if not path.exists() or path.stat().st_size < 5000:
+                    raise RuntimeError("Neural TTS returned an empty or unusually small audio segment.")
+                break
             except Exception as exc:
-                last=exc
-            if succeeded:
-                continue
-            # Last-resort offline fallback: eSpeak-NG Hindi. Less natural, but keeps the job renderable.
-            wav_path=directory/f"voice_scene_{index:02d}.wav"
-            try:
-                subprocess.run(["espeak-ng","-v","hi","-s","138","-a","165","-w",str(wav_path),text],
-                               check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
-                subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(wav_path),
-                                "-codec:a","libmp3lame","-q:a","4",str(path)],
-                               check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
-                wav_path.unlink(missing_ok=True)
-                if not path.exists() or path.stat().st_size<3000:
-                    raise RuntimeError("Offline Hindi fallback produced an empty audio segment.")
-                voice_mode="espeak-ng Hindi (offline fallback)"
-            except Exception as fallback_error:
-                raise RuntimeError(f"Both neural Hindi TTS and offline fallback failed on scene {index}. Edge TTS: {last}; offline fallback: {fallback_error}")
-    return voice_mode
+                last_error=exc
+                path.unlink(missing_ok=True)
+                if attempt < 3:
+                    await asyncio.sleep(2 * attempt)
+        else:
+            raise RuntimeError(f"Hindi neural TTS failed for scene {index} after 3 attempts: {last_error}. No robotic fallback is used; retry later.")
+    return f"Bunty-inspired Hindi neural delivery ({selected_voice}; brisk, crisp preset; not vidIQ Bunty)"
 
 def combine_audio_segments(paths,output):
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
@@ -276,8 +268,8 @@ def main():
         for i,w in enumerate(weights): run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","lavfi","-i",f"sine=frequency={220+i*15}:sample_rate=44100:duration={total*w/sum(weights):.3f}","-q:a","5",str(paths[i])])
         voice="synthetic test audio — NOT Hindi TTS"
     else: voice=asyncio.run(create_voice_segments(scenes,segment_dir))
-    if not args.mock_audio and (voice.startswith("espeak-ng") or voice.startswith("Google TTS")):
-        raise RuntimeError("Neural voice quality check failed: only a fallback voice was available. Retry later rather than creating a low-quality Short.")
+    if not args.mock_audio and not voice.startswith("Bunty-inspired Hindi neural delivery"):
+        raise RuntimeError("Voice quality gate failed: production requires the configured Hindi neural voice.")
     durations=[probe_duration(p) for p in paths]; audio=OUT/"voice.mp3"; combine_audio_segments(paths,audio); duration=probe_duration(audio)
     if not 25<=duration<=75: raise RuntimeError(f"Voiceover duration {duration:.1f}s is outside accepted 25–75s range.")
     report=render(fact,audio,durations); report["voice_mode"]=voice
