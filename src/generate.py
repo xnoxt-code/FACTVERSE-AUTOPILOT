@@ -209,6 +209,10 @@ def render(fact,audio,scene_durations):
     scene_files=[]
     queries=fact.get("visual_queries",[])
     visual_paths=fetch_commons_images(queries,OUT/"assets") if queries else []
+    usable=sum(1 for item in visual_paths if item and Path(item).exists())
+    minimum=max(3,math.ceil(len(fact["scenes"])*0.6))
+    if usable<minimum:
+        raise RuntimeError(f"Professional visual check failed: only {usable} licensed photo scenes found; need at least {minimum}. Check Wikimedia Commons access or add more visual queries.")
     for i,txt in enumerate(fact["scenes"],1):
         photo=visual_paths[i-1] if i-1<len(visual_paths) else None
         p=OUT/f"scene{i:02}.png"; make_scene(fact,txt,i,len(fact["scenes"]),p,photo); scene_files.append(p)
@@ -216,11 +220,11 @@ def render(fact,audio,scene_durations):
     duration=sum(scene_durations); cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
     for p,sd in zip(scene_files,scene_durations): cmd += ["-loop","1","-framerate","30","-t",f"{sd:.4f}","-i",str(p)]
     cmd += ["-i",str(audio),"-f","lavfi","-i",f"sine=frequency=55:sample_rate=44100:duration={duration:.3f}"]
-    n=len(scene_files); pieces=[f"[{i}:v]scale=1080:1920,fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS[v{i}]" for i in range(n)]
+    n=len(scene_files); pieces=[f"[{i}:v]scale=1200:2134,crop=1080:1920,zoompan=z='min(zoom+0.0007,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS[v{i}]" for i in range(n)]
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
     fc+=f";[{n}:a]volume=1.0[voice];[{n+1}:a]volume=0.025,lowpass=f=160[amb];[voice][amb]amix=inputs=2:duration=first:dropout_transition=2[aout]"
     output=OUT/"FACTVERSE_SHORT.mp4"
-    cmd += ["-filter_complex",fc,"-map","[vbase]","-map","[aout]","-c:v","libx264","-preset","ultrafast","-tune","stillimage","-threads","2","-crf","23","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
+    cmd += ["-filter_complex",fc,"-map","[vbase]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd); make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
     probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","stream=codec_type,width,height","-show_entries","format=duration","-of","json",str(output)],text=True))
     streams=probe.get("streams",[]); video=next((x for x in streams if x.get("codec_type")=="video"),None); sound=next((x for x in streams if x.get("codec_type")=="audio"),None); vd=float(probe["format"]["duration"])
