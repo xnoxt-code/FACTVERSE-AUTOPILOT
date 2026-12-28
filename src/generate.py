@@ -163,6 +163,7 @@ async def create_voice_segments(scenes,directory):
         # Remove partial Edge output so all scenes use one consistent fallback voice.
         for path in paths: path.unlink(missing_ok=True)
 
+    google_error=None
     try:
         for text,path in zip(scenes,paths):
             last_error=None
@@ -180,7 +181,35 @@ async def create_voice_segments(scenes,directory):
                 raise RuntimeError(f"Google Hindi TTS unavailable: {last_error}")
         return f"Hindi TTS fallback (Google gTTS; standard Hindi voice; not Bunty; Edge error: {edge_error[:180]})"
     except Exception as exc:
-        raise RuntimeError(f"All Hindi TTS providers failed. Edge: {edge_error}; Google gTTS: {exc}") from exc
+        google_error=str(exc)
+        for path in paths: path.unlink(missing_ok=True)
+
+    # Last-resort offline voice: keeps the daily render from depending on
+    # either external TTS service being reachable. This is intentionally
+    # labelled as a basic synthetic voice, never as Bunty or neural TTS.
+    try:
+        for text,path in zip(scenes,paths):
+            wav=path.with_suffix(".wav")
+            subprocess.run(
+                ["espeak-ng","-v","hi","-s","160","-p","50","-a","170","-w",str(wav),text],
+                check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True
+            )
+            if not wav.exists() or wav.stat().st_size < 1000:
+                raise RuntimeError("eSpeak-NG produced an empty Hindi WAV segment.")
+            subprocess.run(
+                ["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(wav),
+                 "-codec:a","libmp3lame","-q:a","4",str(path)],
+                check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True
+            )
+            wav.unlink(missing_ok=True)
+            if not path.exists() or path.stat().st_size < 1000:
+                raise RuntimeError("eSpeak-NG MP3 conversion produced an empty segment.")
+        return f"Hindi TTS emergency fallback (offline eSpeak-NG hi; basic synthetic voice; not Bunty; Edge error: {edge_error[:100]}; Google error: {google_error[:100]})"
+    except Exception as exc:
+        raise RuntimeError(
+            f"All Hindi TTS providers failed. Edge: {edge_error}; Google gTTS: {google_error}; "
+            f"offline eSpeak-NG: {exc}"
+        ) from exc
 
 def combine_audio_segments(paths,output):
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
