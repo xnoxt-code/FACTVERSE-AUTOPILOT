@@ -1,30 +1,32 @@
-# FACTVERSE Daily Mystery Shorts — V2 Viral Renderer
+# FACTVERSE Daily Mystery Shorts — V2 + YouTube Upload
+A GitHub Actions **system**, not an Android app. It creates one Hindi facts/mystery Short per successful scheduled run and can upload it to the connected YouTube channel.
 
-A GitHub Actions **system**, not an Android app. It attempts to create one Hindi facts/mystery Short per scheduled run. YouTube uploading is intentionally not included.
+## Video generation
+- Scheduled target: 20:00 IST (GitHub may delay scheduled starts).
+- Produces 1080×1920 MP4, thumbnail, script, metadata, SRT captions, voice audio, scene renders and visual attribution.
+- Uses licensed Wikimedia Commons photos where available; otherwise original illustrated artwork.
+- Tries Edge neural Hindi TTS, then Google Hindi TTS. The renderer rejects robotic offline voice for production.
+- The curated fact library is small and is not independently fact-checked at runtime. Review every fact and visual before publishing.
 
-## V2 production changes
-- Searches Wikimedia Commons for distinct scene-specific photographs using the visual queries in `data/facts.json`.
-- Only accepts assets whose Commons metadata identifies a reusable public-domain, CC0, CC BY or CC BY-SA license; saves creator, license and source details to `output/assets/ATTRIBUTION.json`.
-- Uses licensed Wikimedia Commons photos where available; if the Commons API is unavailable or rate-limited, it automatically renders original scene-specific illustrated artwork instead of failing.
-- Uses dark cinematic photo treatments, stronger contrast, and a slow Ken Burns-style zoom on scene images.
-- Tries Edge neural Hindi TTS first, Google Translate Hindi TTS as a secondary fallback, and eSpeak-NG only as a last-resort offline fallback.
-- Uses medium H.264 encoding at CRF 20, 1080×1920, and checks audio/video streams, duration and resolution.
-- Produces MP4, thumbnail, script, metadata, SRT captions, voice audio, scene renders, and attribution report.
+## Optional YouTube upload
+The workflow includes a YouTube Data API upload step. It skips uploading until all three GitHub Actions secrets are configured:
+- `YOUTUBE_CLIENT_ID`
+- `YOUTUBE_CLIENT_SECRET`
+- `YOUTUBE_REFRESH_TOKEN`
 
-## What remains limited
-1. This is a photo-plus-original-illustration workflow, not custom live-action footage. Review image relevance before publishing.
-2. TTS services are external and can rate-limit or change. The renderer rejects the robotic offline voice for a production run.
-3. The fact library is curated and small. The system does not independently verify every claim at runtime. Check each source and the wording before publishing.
-4. Hindi captions are burned into the MP4; the SRT is also included separately.
-5. No YouTube upload. Artifacts are retained for 14 days.
-6. GitHub Actions schedules can start late and usage is subject to GitHub's terms and limits.
+The default privacy is **private**. The video is uploaded privately for review, not automatically made public.
+
+### One-time authorization (Android-friendly, supervised)
+1. In Google Cloud Console, create/select a project, enable **YouTube Data API v3**, and configure the OAuth consent screen.
+2. Create OAuth credentials and use Google's official OAuth Playground: https://developers.google.com/oauthplayground
+3. In OAuth Playground settings, enable use of your own OAuth credentials and enter the client ID and client secret only on Google's trusted page.
+4. In Step 1, authorize scope `https://www.googleapis.com/auth/youtube.upload` with the intended channel-owning Google account.
+5. In Step 2, exchange the authorization code for tokens and copy the **refresh token**.
+6. In GitHub: repository → Settings → Secrets and variables → Actions → New repository secret. Add the three secrets above. Never paste credentials into chat, source files, commits or screenshots.
+7. Run the workflow manually once. Check YouTube Studio; the Short should be **Private**.
+
+OAuth consent/testing configuration and Google's API quota/policies may affect uploads. If a refresh token expires or is revoked, repeat authorization. A successful render does not guarantee upload until secrets are configured correctly.
 
 ## Android workflow
-1. Open Actions and run **FACTVERSE Daily Mystery Short**.
-2. Wait for the run to finish successfully.
-3. Download the `FACTVERSE-Daily-Short` artifact.
-4. Review the MP4, pronunciation, scene relevance, thumbnail and `assets/ATTRIBUTION.json` before publishing.
-
-Scheduled target: 20:00 IST (GitHub may delay scheduled starts).
-
-Ask a parent/guardian to supervise GitHub account and repository visibility settings. Never share passwords, recovery codes or tokens.
+Open repository in Chrome → Actions. A successful run creates the `FACTVERSE-Daily-Short` artifact. When YouTube credentials are configured, it also uploads the Short privately.
+Artifacts are retained for 14 days. GitHub Actions usage is subject to GitHub terms and account limits. Have a parent/guardian supervise account authorization and publishing decisions. Never share passwords, OTPs, recovery codes or tokens.
