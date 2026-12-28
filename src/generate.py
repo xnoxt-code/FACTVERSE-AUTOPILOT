@@ -227,7 +227,7 @@ def render(fact,audio,scene_durations):
     fc += ";[vbase]subtitles='" + subtitle_path + "':force_style='FontName=Noto Sans Devanagari,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=220'[vfinal]"
     fc+=f";[{n}:a]volume=1.0[voice];[{n+1}:a]volume=0.025,lowpass=f=160[amb];[voice][amb]amix=inputs=2:duration=first:dropout_transition=2[aout]"
     output=OUT/"FACTVERSE_SHORT.mp4"
-    cmd += ["-filter_complex",fc,"-map","[vbase]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
+    cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd); make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
     probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","stream=codec_type,width,height","-show_entries","format=duration","-of","json",str(output)],text=True))
     streams=probe.get("streams",[]); video=next((x for x in streams if x.get("codec_type")=="video"),None); sound=next((x for x in streams if x.get("codec_type")=="audio"),None); vd=float(probe["format"]["duration"])
