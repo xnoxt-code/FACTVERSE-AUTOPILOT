@@ -135,8 +135,18 @@ async def create_voice_segments(scenes,directory):
                     if attempt<2: await asyncio.sleep(2*attempt)
             if succeeded: break
         if not succeeded:
-            # Reliable offline fallback: espeak-ng Hindi voice. Less natural than neural TTS,
-            # but allows the daily workflow to complete when the Edge TTS endpoint returns 403.
+            # Secondary online fallback: Google Translate TTS Hindi, usually more natural than eSpeak.
+            try:
+                from gtts import gTTS
+                gTTS(text=text,lang="hi",slow=False).save(str(path))
+                if path.exists() and path.stat().st_size>3000:
+                    selected_voice="Google TTS Hindi (fallback)"
+                    succeeded=True
+            except Exception as exc:
+                last=exc
+            if succeeded:
+                continue
+            # Last-resort offline fallback: eSpeak-NG Hindi. Less natural, but keeps the job renderable.
             wav_path=directory/f"voice_scene_{index:02d}.wav"
             try:
                 subprocess.run(["espeak-ng","-v","hi","-s","138","-a","165","-w",str(wav_path),text],
