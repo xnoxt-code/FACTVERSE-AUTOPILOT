@@ -1,4 +1,4 @@
-import json, urllib.parse, urllib.request
+import json, urllib.parse, urllib.request, re
 from pathlib import Path
 from PIL import Image, ImageOps
 
@@ -13,7 +13,7 @@ def fetch_commons_images(queries, outdir):
         params = {
             "action":"query", "generator":"search",
             "gsrsearch":query,
-            "gsrnamespace":"6", "gsrlimit":"12",
+            "gsrnamespace":"6", "gsrlimit":"50",
             "prop":"imageinfo", "iiprop":"url|extmetadata",
             "iiurlwidth":"1400", "format":"json"
         }
@@ -28,8 +28,13 @@ def fetch_commons_images(queries, outdir):
                 info=(page.get("imageinfo") or [{}])[0]
                 meta=info.get("extmetadata",{})
                 license_name=meta.get("LicenseShortName",{}).get("value","")
-                license_norm=license_name.lower().replace("-", " ").replace("_"," ")
-                if not any(x in license_norm for x in ("public domain","cc0","cc by","cc by sa")):
+                license_url=meta.get("LicenseUrl",{}).get("value","")
+                if not license_name:
+                    license_name=meta.get("License",{}).get("value","")
+                plain_license=re.sub(r"<[^>]+>"," ",license_name).lower().replace("-", " ").replace("_"," ")
+                url_license=license_url.lower()
+                allowed=("public domain","cc0","cc by","creativecommons.org/licenses/by/")
+                if not any(x in plain_license for x in allowed) and not any(x in url_license for x in allowed):
                     continue
                 thumb=info.get("thumburl") or info.get("url")
                 if thumb and thumb not in seen:
