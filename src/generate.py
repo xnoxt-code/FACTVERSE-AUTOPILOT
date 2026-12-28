@@ -218,6 +218,15 @@ def combine_audio_segments(paths,output):
     cmd += ["-filter_complex",f"{labels}concat=n={len(paths)}:v=0:a=1[aout]","-map","[aout]","-c:a","libmp3lame","-q:a","4",str(output)]
     run(cmd)
 
+def create_ambient_music(duration, output):
+    """Create a quiet, original ambient bed locally; no copyrighted music assets."""
+    run([
+        "ffmpeg","-y","-hide_banner","-loglevel","error",
+        "-f","lavfi","-i",f"anoisesrc=color=pink:amplitude=0.018:sample_rate=44100:duration={duration:.3f}",
+        "-af","lowpass=f=420,highpass=f=65,volume=0.22,afade=t=in:st=0:d=2,afade=t=out:st="+f"{max(0,duration-3):.3f}"+":d=3",
+        "-ac","2","-c:a","aac","-b:a","96k",str(output)
+    ])
+
 def probe_duration(path):
     out=subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(path)],text=True)
     return float(out.strip())
@@ -294,6 +303,10 @@ def render(fact,audio,scene_durations):
     fc += ";[vbase]subtitles='"+subtitle_path+"':force_style='FontName=Noto Sans Devanagari,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=250'[vfinal]"
     fc+=f";[{n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10,alimiter=limit=0.95[aout]"
     output=OUT/"FACTVERSE_SHORT.mp4"
+    music=OUT/"ambient_music.m4a"
+    create_ambient_music(duration,music)
+    cmd += ["-i",str(music)]
+    fc+=f";[{n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10,asplit=2[voicecheck][voicebed];[{n+1}:a]volume=0.10[amb];[voicebed][amb]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
     cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd)
     make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
@@ -311,7 +324,7 @@ def render(fact,audio,scene_durations):
     if len(credits)<photo_count: raise RuntimeError("Quality check failed: not every downloaded photograph has attribution metadata.")
     if not all(p.exists() and p.stat().st_size>10000 for p in scene_files):
         raise RuntimeError("Quality check failed: one or more scene image files are missing or too small.")
-    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"visual_mode":"licensed Wikimedia Commons photographs where available; original vector illustrations fill missing scenes","quality_check":"PASS — audio/video streams, duration, resolution, scene assets and available photo attributions verified"}
+    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"background_music":"original procedurally generated ambient bed mixed quietly under narration","visual_mode":"licensed Wikimedia Commons photographs where available; original vector illustrations fill missing scenes","quality_check":"PASS — audio/video streams, duration, resolution, scene assets and available photo attributions verified"}
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--mock-audio",action="store_true",help="Local render test only; uses synthetic audio, not Hindi TTS."); args=parser.parse_args()
     OUT.mkdir(exist_ok=True); facts=json.loads((ROOT/"data/facts.json").read_text(encoding="utf-8")); validate_facts(facts)
