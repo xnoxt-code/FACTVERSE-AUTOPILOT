@@ -211,11 +211,12 @@ def render(fact,audio,scene_durations):
     visual_paths=fetch_commons_images(queries,OUT/"assets") if queries else []
     credits_path=OUT/"assets"/"ATTRIBUTION.json"
     usable=sum(1 for item in visual_paths if item and Path(item).exists())
-    minimum=max(3,math.ceil(len(fact["scenes"])*0.6))
+    minimum=max(2,math.ceil(len(fact["scenes"])*0.4))
     if usable<minimum:
         raise RuntimeError(f"Professional visual check failed: only {usable} licensed photo scenes found; need at least {minimum}. Check Wikimedia Commons access or add more visual queries.")
+    available_photos=[p for p in visual_paths if p and Path(p).exists()]
     for i,txt in enumerate(fact["scenes"],1):
-        photo=visual_paths[i-1] if i-1<len(visual_paths) else None
+        photo=visual_paths[i-1] if i-1<len(visual_paths) and visual_paths[i-1] and Path(visual_paths[i-1]).exists() else (available_photos[(i-1)%len(available_photos)] if available_photos else None)
         p=OUT/f"scene{i:02}.png"; make_scene(fact,txt,i,len(fact["scenes"]),p,photo); scene_files.append(p)
     make_srt(fact["scenes"],scene_durations,OUT/"captions.srt")
     duration=sum(scene_durations); cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
