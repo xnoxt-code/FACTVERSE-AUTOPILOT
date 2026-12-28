@@ -6,7 +6,7 @@
 
 - Daily scheduled render target: **20:00 India Standard Time** (14:30 UTC). GitHub can delay scheduled starts.
 - Manual run is available from **GitHub → Actions → FACTVERSE Daily Mystery Short → Run workflow**.
-- Hindi narration attempts Edge neural TTS first, then Google gTTS, then offline eSpeak-NG as an emergency fallback. The actual provider is recorded in `output/quality_report.json`.
+- Hindi narration uses vidIQ Bunty when the optional `VIDIQ_API_KEY` GitHub Actions secret is configured and the account has sufficient credits; if unavailable, it falls back to Edge neural TTS, Google gTTS, then offline eSpeak-NG. The actual provider is recorded in `output/quality_report.json`.
 - Each scene uses a reusable Wikimedia Commons photo when a suitable licensed image is found; otherwise an original vector illustration is generated. Image credits are written to `output/assets/ATTRIBUTION.json`.
 - Renders a **1080×1920 MP4** with scene transitions, Hindi captions, normalized voice audio, an original procedurally generated quiet ambient music bed, thumbnail, script and upload metadata.
 - Checks that the MP4 contains audio and video, has the expected resolution, has matching audio/video duration, and that required production files exist.
@@ -25,7 +25,7 @@ Artifacts are retained for **14 days**, so download them before they expire.
 ## Important limitations — read before publishing
 
 - **No YouTube auto-upload:** intentionally removed at the user's request.
-- **No exact vidIQ Bunty voice:** the proprietary Bunty voice is not available as a verified unattended GitHub Actions API. Current voices are the three clearly-labelled Hindi TTS fallbacks above. Do not describe them as Bunty.
+- **Bunty voice needs authorization and credits:** the workflow now supports the official vidIQ MCP voiceover tool through the `VIDIQ_API_KEY` repository Actions secret. Until a parent/guardian supervises adding an authorized key under GitHub → Settings → Secrets and variables → Actions → New repository secret, the workflow uses its Hindi TTS fallbacks. Shared vidIQ voiceovers cost 14 credits per started 1,000 characters; a daily run may exhaust the available balance, so Bunty is not guaranteed every day. Never paste the key into chat, source files, commits or screenshots.
 - **No live fact discovery or independent fact-checking:** topics come from the curated `data/facts.json` library. Check the linked source and claims before publishing. The library currently contains a small starter set, not an endless research engine.
 - **Visuals are not guaranteed to be photographs:** vector illustrations fill gaps when no suitable licensed Commons photo is found. Review every scene.
 - **Captions use estimated phrase timing**, not word-level speech alignment.
