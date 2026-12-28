@@ -12,7 +12,7 @@ def fetch_commons_images(queries, outdir):
     for index, query in enumerate(queries, 1):
         params = {
             "action":"query", "generator":"search",
-            "gsrsearch":f"filetype:bitmap {query}",
+            "gsrsearch":query,
             "gsrnamespace":"6", "gsrlimit":"12",
             "prop":"imageinfo", "iiprop":"url|extmetadata",
             "iiurlwidth":"1400", "format":"json"
@@ -28,7 +28,8 @@ def fetch_commons_images(queries, outdir):
                 info=(page.get("imageinfo") or [{}])[0]
                 meta=info.get("extmetadata",{})
                 license_name=meta.get("LicenseShortName",{}).get("value","")
-                if not any(x in license_name.lower() for x in ("public domain","cc0","cc by","cc-by","cc by-sa","cc-by-sa")):
+                license_norm=license_name.lower().replace("-", " ").replace("_"," ")
+                if not any(x in license_norm for x in ("public domain","cc0","cc by","cc by sa")):
                     continue
                 thumb=info.get("thumburl") or info.get("url")
                 if thumb and thumb not in seen:
