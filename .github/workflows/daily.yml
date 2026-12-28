@@ -2,6 +2,10 @@ name: FACTVERSE Daily Mystery Short
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "data/cursor.txt"
+      - "README.md"
+      - "output/**"
   workflow_dispatch:
   schedule:
     - cron: "30 14 * * *" # 20:00 IST target; GitHub may delay scheduled starts
