@@ -1,4 +1,4 @@
-import json, urllib.parse, urllib.request, re
+import json, urllib.parse, urllib.request, re, time
 from pathlib import Path
 from PIL import Image, ImageOps
 
@@ -11,15 +11,22 @@ def fetch_commons_images(queries, outdir):
     results, seen, credits = [], set(), []
     for index, query in enumerate(queries, 1):
         words=[w for w in re.findall(r"[A-Za-z0-9]+", query) if len(w)>2]
-        variants=[query, " ".join(words[:3]), " ".join(words[:2]), words[-1] if words else query]
+        variants=[query, " ".join(words[:2]) if len(words)>2 else query]
         chosen=None
         for search_term in dict.fromkeys(variants):
-            params={"action":"query","generator":"search","gsrsearch":search_term,"gsrnamespace":"6","gsrlimit":"50","prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":"1400","format":"json"}
+            params={"action":"query","generator":"search","gsrsearch":search_term,"gsrnamespace":"6","gsrlimit":"25","prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":"1400","format":"json"}
             url=API+"?"+urllib.parse.urlencode(params)
             try:
-                req=urllib.request.Request(url,headers={"User-Agent":USER_AGENT})
-                with urllib.request.urlopen(req,timeout=20) as response:
-                    payload=json.loads(response.read().decode("utf-8"))
+                payload=None
+                for attempt in range(4):
+                    try:
+                        req=urllib.request.Request(url,headers={"User-Agent":USER_AGENT})
+                        with urllib.request.urlopen(req,timeout=25) as response:
+                            payload=json.loads(response.read().decode("utf-8"))
+                        break
+                    except urllib.error.HTTPError as http_error:
+                        if http_error.code != 429 or attempt == 3: raise
+                        time.sleep(5 * (attempt + 1))
                 pages=payload.get("query",{}).get("pages",{})
                 for page in pages.values():
                     info=(page.get("imageinfo") or [{}])[0]
@@ -38,6 +45,7 @@ def fetch_commons_images(queries, outdir):
                 if chosen: break
             except Exception as exc:
                 print(f"Visual lookup failed for {search_term!r}: {exc}")
+            time.sleep(2.0)
         if not chosen:
             results.append(None)
             continue
