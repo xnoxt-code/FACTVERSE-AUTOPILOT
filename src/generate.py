@@ -118,42 +118,63 @@ def make_scene(fact,text,index,total,path,photo=None):
         d.text((90,y),line,font=font,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,220)); y+=54
     im.save(path,quality=96)
 async def create_voice_segments(scenes,directory):
-    """Bunty-inspired delivery using a free Hindi neural voice.
+    """Use Edge Hindi neural TTS first, then a dependable Hindi gTTS fallback.
 
-    This is NOT vidIQ's proprietary Bunty voice. It uses Microsoft's Edge
-    Hindi neural voice with a brisk, crisp delivery preset.
+    Neither service is vidIQ's proprietary Bunty voice or a voice clone.
     """
     import os
-    try:
-        import edge_tts
-    except ImportError as exc:
-        raise RuntimeError("edge-tts is not installed. Install requirements.txt.") from exc
+    from gtts import gTTS
 
     directory.mkdir(parents=True,exist_ok=True)
-    selected_voice = os.environ.get("FACTVERSE_TTS_VOICE","hi-IN-MadhurNeural")
-    rate = os.environ.get("FACTVERSE_TTS_RATE","+8%")
-    pitch = os.environ.get("FACTVERSE_TTS_PITCH","+2Hz")
-    volume = os.environ.get("FACTVERSE_TTS_VOLUME","+5%")
+    selected_voice=os.environ.get("FACTVERSE_TTS_VOICE","hi-IN-MadhurNeural")
+    rate=os.environ.get("FACTVERSE_TTS_RATE","+8%")
+    pitch=os.environ.get("FACTVERSE_TTS_PITCH","+2Hz")
+    volume=os.environ.get("FACTVERSE_TTS_VOLUME","+5%")
     if selected_voice != "hi-IN-MadhurNeural":
-        raise RuntimeError("Unsupported FACTVERSE_TTS_VOICE. Use hi-IN-MadhurNeural for the validated Hindi preset.")
+        raise RuntimeError("Unsupported FACTVERSE_TTS_VOICE. Use hi-IN-MadhurNeural.")
 
-    for index,text in enumerate(scenes,1):
-        path=directory/f"voice_scene_{index:02d}.mp3"
-        last_error=None
-        for attempt in range(1,4):
-            try:
-                await edge_tts.Communicate(text, selected_voice, rate=rate, pitch=pitch, volume=volume).save(str(path))
-                if not path.exists() or path.stat().st_size < 5000:
-                    raise RuntimeError("Neural TTS returned an empty or unusually small audio segment.")
-                break
-            except Exception as exc:
-                last_error=exc
-                path.unlink(missing_ok=True)
-                if attempt < 3:
-                    await asyncio.sleep(2 * attempt)
-        else:
-            raise RuntimeError(f"Hindi neural TTS failed for scene {index} after 3 attempts: {last_error}. No robotic fallback is used; retry later.")
-    return f"Bunty-inspired Hindi neural delivery ({selected_voice}; brisk, crisp preset; not vidIQ Bunty)"
+    paths=[directory/f"voice_scene_{i:02d}.mp3" for i in range(1,len(scenes)+1)]
+    edge_error=None
+    try:
+        import edge_tts
+        for text,path in zip(scenes,paths):
+            last_error=None
+            for attempt in range(1,4):
+                try:
+                    await edge_tts.Communicate(text,selected_voice,rate=rate,pitch=pitch,volume=volume).save(str(path))
+                    if not path.exists() or path.stat().st_size < 1000:
+                        raise RuntimeError("Edge TTS returned an empty audio segment.")
+                    break
+                except Exception as exc:
+                    last_error=exc
+                    path.unlink(missing_ok=True)
+                    if attempt<3: await asyncio.sleep(2*attempt)
+            else:
+                raise RuntimeError(f"Edge Hindi TTS unavailable: {last_error}")
+        return f"Hindi TTS delivery (Edge neural {selected_voice}; brisk preset; not vidIQ Bunty)"
+    except Exception as exc:
+        edge_error=str(exc)
+        # Remove partial Edge output so all scenes use one consistent fallback voice.
+        for path in paths: path.unlink(missing_ok=True)
+
+    try:
+        for text,path in zip(scenes,paths):
+            last_error=None
+            for attempt in range(1,4):
+                try:
+                    gTTS(text=text,lang="hi",slow=False).save(str(path))
+                    if not path.exists() or path.stat().st_size < 1000:
+                        raise RuntimeError("Google TTS returned an empty audio segment.")
+                    break
+                except Exception as exc:
+                    last_error=exc
+                    path.unlink(missing_ok=True)
+                    if attempt<3: await asyncio.sleep(2*attempt)
+            else:
+                raise RuntimeError(f"Google Hindi TTS unavailable: {last_error}")
+        return f"Hindi TTS fallback (Google gTTS; standard Hindi voice; not Bunty; Edge error: {edge_error[:180]})"
+    except Exception as exc:
+        raise RuntimeError(f"All Hindi TTS providers failed. Edge: {edge_error}; Google gTTS: {exc}") from exc
 
 def combine_audio_segments(paths,output):
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
@@ -175,7 +196,7 @@ def make_srt(scenes,durations,path):
     for scene,duration in zip(scenes,durations):
         # Split narration into short readable phrases and estimate timing proportionally.
         phrases=[]
-        for sentence in re.split(r"(?<=[।!?])\\s+",scene.strip()):
+        for sentence in re.split(r"(?<=[।!?])\s+",scene.strip()):
             words=sentence.split()
             while words:
                 phrases.append(" ".join(words[:5])); words=words[5:]
@@ -183,10 +204,10 @@ def make_srt(scenes,durations,path):
         weights=[max(1,len(x.split())) for x in phrases]; total=sum(weights); local=0.0
         for phrase,weight in zip(phrases,weights):
             span=duration*weight/total
-            rows.append(f"{counter}\\n{stamp(elapsed+local)} --> {stamp(elapsed+local+span)}\\n{phrase}\\n")
+            rows.append(f"{counter}\n{stamp(elapsed+local)} --> {stamp(elapsed+local+span)}\n{phrase}\n")
             counter+=1; local+=span
         elapsed+=duration
-    path.write_text("\\n".join(rows),encoding="utf-8",newline="\\n")
+    path.write_text("\n".join(rows),encoding="utf-8",newline="\n")
 def make_thumbnail(fact,scene_file,path):
     thumb=Image.new("RGB",(1280,720),(5,8,17))
     bg=Image.open(scene_file).convert("RGB").resize((1280,720)).filter(ImageFilter.GaussianBlur(9)); thumb.paste(bg,(0,0))
@@ -268,8 +289,8 @@ def main():
         for i,w in enumerate(weights): run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","lavfi","-i",f"sine=frequency={220+i*15}:sample_rate=44100:duration={total*w/sum(weights):.3f}","-q:a","5",str(paths[i])])
         voice="synthetic test audio — NOT Hindi TTS"
     else: voice=asyncio.run(create_voice_segments(scenes,segment_dir))
-    if not args.mock_audio and not voice.startswith("Bunty-inspired Hindi neural delivery"):
-        raise RuntimeError("Voice quality gate failed: production requires the configured Hindi neural voice.")
+    if not args.mock_audio and not voice.startswith(("Hindi TTS delivery","Hindi TTS fallback")):
+        raise RuntimeError("Voice quality gate failed: a real Hindi TTS provider is required.")
     durations=[probe_duration(p) for p in paths]; audio=OUT/"voice.mp3"; combine_audio_segments(paths,audio); duration=probe_duration(audio)
     if not 25<=duration<=75: raise RuntimeError(f"Voiceover duration {duration:.1f}s is outside accepted 25–75s range.")
     report=render(fact,audio,durations); report["voice_mode"]=voice
@@ -278,7 +299,7 @@ def main():
         credits=json.loads(credits_path.read_text(encoding="utf-8"))
         if credits:
             credit_lines=[f'{x.get("file","")} — {x.get("author","")} — {x.get("license","")} — {x.get("source","")}' for x in credits]
-            metadata["description"] += "\\n\\nVisual credits (Wikimedia Commons):\\n" + "\\n".join(credit_lines)
+            metadata["description"] += "\n\nVisual credits (Wikimedia Commons):\n" + "\n".join(credit_lines)
             (OUT/"metadata.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding="utf-8")
     (OUT/"quality_report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     cursor.write_text(str((idx+1)%len(facts))+"\n",encoding="utf-8")
