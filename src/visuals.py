@@ -21,7 +21,7 @@ def fetch_commons_images(queries, outdir):
                 for attempt in range(4):
                     try:
                         req=urllib.request.Request(url,headers={"User-Agent":USER_AGENT})
-                        with urllib.request.urlopen(req,timeout=25) as response:
+                        with urllib.request.urlopen(req,timeout=10) as response:
                             payload=json.loads(response.read().decode("utf-8"))
                         break
                     except urllib.error.HTTPError as http_error:
@@ -53,7 +53,7 @@ def fetch_commons_images(queries, outdir):
                 if chosen: break
             except Exception as exc:
                 print(f"Visual lookup failed for {search_term!r}: {exc}")
-            time.sleep(2.0)
+            time.sleep(0.7)
         if not chosen:
             results.append(None)
             continue
