@@ -10,8 +10,8 @@ def fetch_commons_images(queries, outdir):
     outdir.mkdir(parents=True, exist_ok=True)
     results, seen, credits = [], set(), []
     for index, query in enumerate(queries, 1):
-        words=[w for w in re.findall(r"[A-Za-z0-9]+", query) if len(w)>2]
-        variants=[query, " ".join(words[:2]) if len(words)>2 else query]
+        words=[w for w in re.findall(r"[A-Za-z0-9]+", query) if len(w)>2 and w.lower() not in {"the","and","for","with","from","into","near","over","under","in","on","of","a","an"}]
+        variants=[" ".join(words[:2]) if len(words)>1 else query]
         chosen=None
         for search_term in dict.fromkeys(variants):
             params={"action":"query","generator":"search","gsrsearch":search_term,"gsrnamespace":"6","gsrlimit":"25","prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":"1400","format":"json"}
