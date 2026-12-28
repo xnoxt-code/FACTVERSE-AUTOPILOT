@@ -12,7 +12,14 @@
       "और हैरानी की बात यह है कि शुक्र अधिकतर ग्रहों की उलटी दिशा में घूमता है। अंतरिक्ष के रहस्य सचमुच चौंका देते हैं।"
     ],
     "source": "https://science.nasa.gov/venus/",
-    "source_name": "NASA — Venus"
+    "source_name": "NASA — Venus",
+    "visual_queries": [
+      "planet Venus NASA spacecraft surface radar",
+      "Venus planet thick clouds space image",
+      "Venus rotation astronomy illustration NASA",
+      "Venus planet solar system space image",
+      "Venus clouds space documentary"
+    ]
   },
   {
     "id": "octopus-hearts",
@@ -27,7 +34,14 @@
       "तीन दिल, नीला खून और आठ भुजाएँ। ऑक्टोपस का शरीर प्रकृति की सबसे अनोखी बनावटों में से एक है।"
     ],
     "source": "https://ocean.si.edu/ocean-life/invertebrates/octopuses",
-    "source_name": "Smithsonian Ocean — Octopuses"
+    "source_name": "Smithsonian Ocean — Octopuses",
+    "visual_queries": [
+      "common octopus underwater natural habitat",
+      "octopus close up eye underwater",
+      "octopus gills anatomy scientific diagram",
+      "blue blood octopus scientific illustration",
+      "octopus tentacles underwater reef"
+    ]
   },
   {
     "id": "wombat-cubes",
@@ -42,7 +56,14 @@
       "यानी यह अनोखा आकार शरीर के अंदर ही बनता है। प्रकृति के कुछ रहस्य विज्ञान-कथा से भी ज़्यादा हैरान करते हैं।"
     ],
     "source": "https://www.nature.com/articles/srep13923",
-    "source_name": "Scientific Reports — Wombat cube formation"
+    "source_name": "Scientific Reports — Wombat cube formation",
+    "visual_queries": [
+      "wombat Australian wildlife photograph",
+      "wombat walking grass Australia",
+      "wombat burrow habitat",
+      "wombat digestive system scientific diagram",
+      "wombat in natural habitat"
+    ]
   },
   {
     "id": "sharks-older-trees",
@@ -57,7 +78,14 @@
       "समय के साथ वे भी विकसित हुई हैं। समुद्र के इतिहास में शार्क की कहानी सचमुच अद्भुत है।"
     ],
     "source": "https://ocean.si.edu/ocean-life/sharks-rays/sharks",
-    "source_name": "Smithsonian Ocean — Sharks"
+    "source_name": "Smithsonian Ocean — Sharks",
+    "visual_queries": [
+      "ancient shark fossil museum",
+      "shark swimming underwater ocean",
+      "prehistoric shark fossil teeth",
+      "ancient forest fossil reconstruction",
+      "great white shark underwater"
+    ]
   },
   {
     "id": "saturn-density",
@@ -72,6 +100,13 @@
       "इसके शानदार छल्ले और विशाल आकार इसे सौरमंडल के सबसे दिलचस्प ग्रहों में शामिल करते हैं।"
     ],
     "source": "https://science.nasa.gov/saturn/",
-    "source_name": "NASA — Saturn"
+    "source_name": "NASA — Saturn",
+    "visual_queries": [
+      "Saturn planet NASA image",
+      "Saturn rings close up spacecraft",
+      "Saturn gas giant atmosphere NASA",
+      "Saturn planet rings space telescope",
+      "Saturn solar system planet"
+    ]
   }
 ]
