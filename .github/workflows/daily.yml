@@ -25,7 +25,7 @@ jobs:
       - name: Install FFmpeg and Hindi fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core
+          sudo apt-get install -y ffmpeg fonts-noto-core espeak-ng
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
 
