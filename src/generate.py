@@ -1,0 +1,218 @@
+import argparse, asyncio, json, math, random, subprocess
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFilter
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "output"
+W, H = 1080, 1920
+FONT_CANDIDATES = ["/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+BOLD_CANDIDATES = ["/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
+
+def run(cmd):
+    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if p.returncode:
+        raise RuntimeError(f"Command failed ({p.returncode}): {' '.join(map(str, cmd))}\n{p.stderr[-3500:]}")
+    return p
+
+def find_font(candidates):
+    for item in candidates:
+        if Path(item).exists(): return item
+    raise RuntimeError("Required font not found. Install fonts-noto-core on the runner.")
+
+FONT_PATH, BOLD_PATH = find_font(FONT_CANDIDATES), find_font(BOLD_CANDIDATES)
+LATIN_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+LATIN_BOLD_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+def get_font(size, bold=False): return ImageFont.truetype(BOLD_PATH if bold else FONT_PATH, size)
+def get_latin_font(size, bold=False):
+    path = LATIN_BOLD_PATH if bold else LATIN_PATH
+    if not Path(path).exists(): path = BOLD_PATH if bold else FONT_PATH
+    return ImageFont.truetype(path, size)
+
+def wrap(draw, text, font, maxw):
+    words, lines, line = str(text).split(), [], ""
+    for word in words:
+        candidate = (line + " " + word).strip()
+        if draw.textbbox((0,0), candidate, font=font)[2] <= maxw: line = candidate
+        else:
+            if line: lines.append(line)
+            if draw.textbbox((0,0), word, font=font)[2] <= maxw: line = word
+            else:
+                chunk = ""
+                for char in word:
+                    if draw.textbbox((0,0), chunk+char, font=font)[2] > maxw and chunk:
+                        lines.append(chunk); chunk = char
+                    else: chunk += char
+                line = chunk
+    if line: lines.append(line)
+    return lines
+
+def gradient(seed):
+    im = Image.new("RGB",(W,H),(4,7,15)); base = ImageDraw.Draw(im); shift=(seed*17)%18
+    for y in range(H):
+        glow=max(0,1-abs(y-470)/1550); c=(int(4+12*glow),int(7+10*glow),int(15+26*glow+shift))
+        base.line((0,y,W,y),fill=c)
+    d=ImageDraw.Draw(im,"RGBA"); rng=random.Random(seed)
+    for _ in range(75):
+        x,y=rng.randrange(W),rng.randrange(H); r=rng.choice((1,2,3))
+        d.ellipse((x-r,y-r,x+r,y+r),fill=(220,194,145,rng.randrange(30,100)))
+    d.rectangle((35,35,W-35,H-35),outline=(191,148,79,65),width=2)
+    return im
+
+def draw_subject(draw, fact_id, center=(800,520)):
+    x,y=center; gold,pale=(214,170,92,210),(235,224,194,175)
+    if fact_id in ("venus-day","saturn-density"):
+        r=175 if fact_id=="venus-day" else 145
+        draw.ellipse((x-r,y-r,x+r,y+r),fill=(174,112,69,220),outline=gold,width=5)
+        for k in range(5):
+            yy=y-r+45+k*48; draw.arc((x-r+12,yy-30,x+r-12,yy+45),5,175,fill=(245,194,125,90),width=8)
+        if fact_id=="saturn-density":
+            draw.ellipse((x-275,y-70,x+275,y+70),outline=(223,190,130,220),width=24)
+            draw.ellipse((x-275,y-70,x+275,y+70),outline=(246,222,175,100),width=4)
+        else: draw.arc((x-260,y-250,x+260,y+250),205,330,fill=pale,width=5)
+    elif fact_id=="octopus-hearts":
+        draw.ellipse((x-95,y-85,x+95,y+90),fill=(143,104,126,220),outline=gold,width=5)
+        for a in range(8):
+            ang=math.radians(a*45); x2,y2=x+int(250*math.cos(ang)),y+int(240*math.sin(ang))
+            draw.line((x,y+45,x2,y2),fill=(175,130,150,220),width=25); draw.ellipse((x2-13,y2-13,x2+13,y2+13),fill=gold)
+        for ox,oy in [(-38,-20),(38,-20),(0,35)]: draw.ellipse((x+ox-15,y+oy-15,x+ox+15,y+oy+15),fill=(220,70,78,235))
+    elif fact_id=="wombat-cubes":
+        draw.ellipse((x-145,y-135,x+145,y+130),fill=(137,104,80,230),outline=gold,width=5)
+        draw.ellipse((x-145,y-200,x-35,y-70),fill=(137,104,80,230),outline=gold,width=5)
+        draw.ellipse((x+35,y-200,x+145,y-70),fill=(137,104,80,230),outline=gold,width=5)
+        draw.ellipse((x-65,y-25,x-35,y+5),fill=(20,20,25,255)); draw.ellipse((x+35,y-25,x+65,y+5),fill=(20,20,25,255))
+        for ox,oy in [(230,70),(285,125),(200,180)]: draw.rectangle((x+ox-22,y+oy-22,x+ox+22,y+oy+22),outline=gold,width=5)
+    elif fact_id=="sharks-older-trees":
+        pts=[(x-270,y),(x-90,y-65),(x+105,y-48),(x+245,y),(x+105,y+48),(x-90,y+65)]
+        draw.polygon(pts,fill=(91,133,151,225),outline=gold)
+        draw.polygon([(x-90,y-50),(x-175,y-145),(x-145,y-40)],fill=(91,133,151,230))
+        draw.polygon([(x-85,y+45),(x-160,y+125),(x-130,y+25)],fill=(91,133,151,230))
+        draw.polygon([(x+110,y-42),(x+165,y-105),(x+155,y-25)],fill=(91,133,151,230))
+        draw.ellipse((x-205,y-15,x-185,y+5),fill=(255,245,225,255))
+    else: draw.ellipse((x-140,y-140,x+140,y+140),outline=gold,width=6)
+
+def make_scene(fact,text,index,total,path):
+    im=gradient(index+sum(ord(c) for c in fact["id"])); d=ImageDraw.Draw(im,"RGBA")
+    d.rounded_rectangle((66,85,550,160),radius=28,fill=(165,117,54,230))
+    d.text((95,102),"FACTVERSE  /  "+fact["category"],font=get_latin_font(25,True),fill=(255,255,255,255))
+    d.text((76,220),f"CASE FILE  {index:02d}  /  {total:02d}",font=get_latin_font(29,True),fill=(225,185,112,255))
+    draw_subject(d,fact["id"],(800,520))
+    d.rounded_rectangle((58,920,1022,1510),radius=36,fill=(4,8,17,225),outline=(192,148,76,170),width=3)
+    f=get_font(52,True); lines=wrap(d,text,f,850); y=1215-len(lines)*78//2
+    for line in lines:
+        d.text((112,y),line,font=f,fill=(250,247,238,255),stroke_width=1,stroke_fill=(0,0,0,255)); y+=78
+    d.text((78,1600),"DUNIYA KE ANSUNE RAAZ",font=get_latin_font(31,True),fill=(224,184,108,255))
+    d.text((78,1785),"FACTVERSE",font=get_latin_font(36,True),fill=(238,238,238,255))
+    d.rounded_rectangle((78,1850,1002,1862),radius=6,fill=(55,55,55,255))
+    d.rounded_rectangle((78,1850,78+int(924*index/total),1862),radius=6,fill=(210,165,87,255))
+    im.save(path,quality=95)
+
+async def create_voice_segments(scenes,directory):
+    try: import edge_tts
+    except ImportError as exc: raise RuntimeError("edge-tts is not installed. Install requirements.txt before live Hindi voice generation.") from exc
+    directory.mkdir(parents=True,exist_ok=True); selected_voice="hi-IN-MadhurNeural"
+    for index,text in enumerate(scenes,1):
+        path=directory/f"voice_scene_{index:02d}.mp3"; last=None
+        voices=[selected_voice]+(["hi-IN-SwaraNeural"] if selected_voice!="hi-IN-SwaraNeural" else [])
+        succeeded=False
+        for voice_name in voices:
+            for attempt in range(1,3):
+                try:
+                    await edge_tts.Communicate(text,voice_name,rate="-5%",volume="+0%").save(str(path))
+                    if not path.exists() or path.stat().st_size<5000: raise RuntimeError("TTS returned an empty or unusually small audio segment.")
+                    selected_voice=voice_name; succeeded=True; break
+                except Exception as exc:
+                    last=exc
+                    if attempt<2: await asyncio.sleep(2*attempt)
+            if succeeded: break
+        if not succeeded: raise RuntimeError(f"Hindi voice generation failed on scene {index}: {last}")
+    return selected_voice
+
+def combine_audio_segments(paths,output):
+    cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
+    for path in paths: cmd += ["-i",str(path)]
+    labels="".join(f"[{i}:a]" for i in range(len(paths)))
+    cmd += ["-filter_complex",f"{labels}concat=n={len(paths)}:v=0:a=1[aout]","-map","[aout]","-c:a","libmp3lame","-q:a","4",str(output)]
+    run(cmd)
+
+def probe_duration(path):
+    out=subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(path)],text=True)
+    return float(out.strip())
+
+def stamp(seconds):
+    ms=max(0,int(seconds*1000)); h,ms=divmod(ms,3600000); m,ms=divmod(ms,60000); s,ms=divmod(ms,1000)
+    return f"{h:02}:{m:02}:{s:02},{ms:03}"
+
+def make_srt(scenes,durations,path):
+    elapsed=0.0; rows=[]
+    for i,(scene,duration) in enumerate(zip(scenes,durations),1):
+        rows.append(f"{i}\n{stamp(elapsed)} --> {stamp(elapsed+duration)}\n{scene}\n"); elapsed+=duration
+    path.write_text("\n".join(rows),encoding="utf-8",newline="\n")
+
+def make_thumbnail(fact,scene_file,path):
+    thumb=Image.new("RGB",(1280,720),(5,8,17))
+    bg=Image.open(scene_file).convert("RGB").resize((1280,720)).filter(ImageFilter.GaussianBlur(9)); thumb.paste(bg,(0,0))
+    d=ImageDraw.Draw(thumb,"RGBA"); d.rectangle((0,0,1280,720),fill=(0,0,0,125))
+    d.rounded_rectangle((55,45,650,110),radius=22,fill=(176,127,52,240))
+    d.text((82,60),"FACTVERSE  /  "+fact["category"],font=get_latin_font(25,True),fill=(255,255,255,255))
+    lines=wrap(d,fact["topic"],get_font(56,True),1120); yy=325-len(lines)*72//2
+    for line in lines:
+        d.text((70,yy),line,font=get_font(56,True),fill=(255,250,235,255),stroke_width=2,stroke_fill=(0,0,0,255)); yy+=72
+    d.text((70,640),"DUNIYA KE ANSUNE RAAZ",font=get_latin_font(25,True),fill=(225,185,110,255)); thumb.save(path,quality=92)
+
+def validate_facts(facts):
+    if not isinstance(facts,list) or not facts: raise RuntimeError("data/facts.json must contain a non-empty list.")
+    ids=set(); required={"id","topic","category","scenes","source","source_name"}
+    for i,fact in enumerate(facts):
+        missing=required-set(fact)
+        if missing: raise RuntimeError(f"Fact #{i+1} is missing fields: {sorted(missing)}")
+        if fact["id"] in ids: raise RuntimeError(f"Duplicate fact id: {fact['id']}")
+        ids.add(fact["id"])
+        if len(fact["scenes"])<3 or not all(isinstance(x,str) and x.strip() for x in fact["scenes"]): raise RuntimeError(f"Fact {fact['id']} needs at least 3 non-empty scene paragraphs.")
+        if not str(fact["source"]).startswith("https://"): raise RuntimeError(f"Fact {fact['id']} must use an HTTPS source URL.")
+
+def render(fact,audio,scene_durations):
+    scene_files=[]
+    for i,txt in enumerate(fact["scenes"],1):
+        p=OUT/f"scene{i:02}.png"; make_scene(fact,txt,i,len(fact["scenes"]),p); scene_files.append(p)
+    make_srt(fact["scenes"],scene_durations,OUT/"captions.srt")
+    duration=sum(scene_durations); cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
+    for p,sd in zip(scene_files,scene_durations): cmd += ["-loop","1","-framerate","30","-t",f"{sd:.4f}","-i",str(p)]
+    cmd += ["-i",str(audio),"-f","lavfi","-i",f"sine=frequency=55:sample_rate=44100:duration={duration:.3f}"]
+    n=len(scene_files); pieces=[f"[{i}:v]scale=1080:1920,fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS[v{i}]" for i in range(n)]
+    fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
+    fc+=f";[{n}:a]volume=1.0[voice];[{n+1}:a]volume=0.025,lowpass=f=160[amb];[voice][amb]amix=inputs=2:duration=first:dropout_transition=2[aout]"
+    output=OUT/"FACTVERSE_SHORT.mp4"
+    cmd += ["-filter_complex",fc,"-map","[vbase]","-map","[aout]","-c:v","libx264","-preset","ultrafast","-tune","stillimage","-threads","2","-crf","23","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
+    run(cmd); make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
+    probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","stream=codec_type,width,height","-show_entries","format=duration","-of","json",str(output)],text=True))
+    streams=probe.get("streams",[]); video=next((x for x in streams if x.get("codec_type")=="video"),None); sound=next((x for x in streams if x.get("codec_type")=="audio"),None); vd=float(probe["format"]["duration"])
+    if not video or not sound: raise RuntimeError("Quality check failed: MP4 must contain video and audio streams.")
+    if (video.get("width"),video.get("height"))!=(1080,1920): raise RuntimeError("Quality check failed: expected 1080x1920 video.")
+    if abs(vd-duration)>1.0: raise RuntimeError(f"Quality check failed: audio/video duration mismatch ({duration:.2f}s vs {vd:.2f}s).")
+    if output.stat().st_size<100000: raise RuntimeError("Quality check failed: MP4 file is unexpectedly small.")
+    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"quality_check":"PASS — audio/video streams, duration and resolution verified"}
+
+def main():
+    parser=argparse.ArgumentParser(); parser.add_argument("--mock-audio",action="store_true",help="Local render test only; uses synthetic audio, not Hindi TTS."); args=parser.parse_args()
+    OUT.mkdir(exist_ok=True); facts=json.loads((ROOT/"data/facts.json").read_text(encoding="utf-8")); validate_facts(facts)
+    cursor=ROOT/"data/cursor.txt"
+    try: idx=int(cursor.read_text().strip())%len(facts)
+    except (ValueError,OSError): idx=0
+    fact=facts[idx]; scenes=fact["scenes"]; (OUT/"script.txt").write_text(" ".join(scenes),encoding="utf-8")
+    metadata={"title":fact["topic"]+" | FACTVERSE #shorts","description":fact["topic"]+"\n\nSource: "+fact["source_name"]+" — "+fact["source"]+"\n\nFACTVERSE — Duniya Ke Ansune Raaz","hashtags":["#Facts","#Mystery","#HindiFacts","#Shorts"],"source":fact["source"]}
+    (OUT/"metadata.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding="utf-8")
+    segment_dir=OUT/"voice_segments"; paths=[segment_dir/f"voice_scene_{i:02d}.mp3" for i in range(1,len(scenes)+1)]
+    if args.mock_audio:
+        segment_dir.mkdir(parents=True,exist_ok=True); weights=[max(1,len(s)) for s in scenes]; total=45.0
+        for i,w in enumerate(weights): run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","lavfi","-i",f"sine=frequency={220+i*15}:sample_rate=44100:duration={total*w/sum(weights):.3f}","-q:a","5",str(paths[i])])
+        voice="synthetic test audio — NOT Hindi TTS"
+    else: voice=asyncio.run(create_voice_segments(scenes,segment_dir))
+    durations=[probe_duration(p) for p in paths]; audio=OUT/"voice.mp3"; combine_audio_segments(paths,audio); duration=probe_duration(audio)
+    if not 25<=duration<=75: raise RuntimeError(f"Voiceover duration {duration:.1f}s is outside accepted 25–75s range.")
+    report=render(fact,audio,durations); report["voice_mode"]=voice if args.mock_audio else f"Edge TTS {voice}"
+    (OUT/"quality_report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+    cursor.write_text(str((idx+1)%len(facts))+"\n",encoding="utf-8")
+    print("SUCCESS: "+json.dumps(report,ensure_ascii=False))
+
+if __name__=="__main__": main()
