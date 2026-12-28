@@ -1,33 +1,52 @@
-# FACTVERSE Daily Mystery Shorts — V2 + YouTube Upload
-A GitHub Actions **system**, not an Android app. It creates one Hindi facts/mystery Short per successful scheduled run and can upload it to the connected YouTube channel.
+# FACTVERSE AUTOPILOT — Daily Hindi Mystery/Facts Shorts
 
-## Video generation
-- Scheduled target: 20:00 IST (GitHub may delay scheduled starts).
-- Produces 1080×1920 MP4, thumbnail, script, metadata, SRT captions, voice audio, scene renders and visual attribution.
-- Uses distinct reusable Wikimedia Commons photographs when available; missing scenes receive original, license-safe vector illustrations so a Commons outage or limited search results do not stop rendering. Photo attributions are included for downloaded photos.
-- Voice preset: Edge Hindi neural TTS (`hi-IN-MadhurNeural`) is attempted first with brisk pacing. If Edge fails (for example HTTP 403), all scenes are regenerated consistently with Google gTTS Hindi. If both network services fail, the workflow uses the installed offline eSpeak-NG Hindi voice as an emergency basic synthetic fallback. Provider used is recorded in `quality_report.json`; voice styles differ. None of these options is vidIQ's proprietary Bunty voice or an exact voice clone. No vidIQ credits or paid voice API are used.
-- Optional workflow environment tuning: `FACTVERSE_TTS_RATE` (default `+8%`), `FACTVERSE_TTS_PITCH` (default `+2Hz`), and `FACTVERSE_TTS_VOLUME` (default `+5%`).
-- The curated fact library is small and is not independently fact-checked at runtime. Review every fact and visual before publishing.
+**A GitHub Actions automation system (not an Android app).** It generates one vertical Hindi Short per scheduled run and stores the finished production package as a GitHub Actions artifact. YouTube auto-upload is intentionally disabled; upload the MP4 manually after reviewing it.
 
-## Optional YouTube upload
-The workflow includes a YouTube Data API upload step. It skips uploading until all three GitHub Actions secrets are configured:
-- `YOUTUBE_CLIENT_ID`
-- `YOUTUBE_CLIENT_SECRET`
-- `YOUTUBE_REFRESH_TOKEN`
+## What runs automatically
 
-The default privacy is **private**. The video is uploaded privately for review, not automatically made public.
+- Daily scheduled render target: **20:00 India Standard Time** (14:30 UTC). GitHub can delay scheduled starts.
+- Manual run is available from **GitHub → Actions → FACTVERSE Daily Mystery Short → Run workflow**.
+- Hindi narration attempts Edge neural TTS first, then Google gTTS, then offline eSpeak-NG as an emergency fallback. The actual provider is recorded in `output/quality_report.json`.
+- Each scene uses a reusable Wikimedia Commons photo when a suitable licensed image is found; otherwise an original vector illustration is generated. Image credits are written to `output/assets/ATTRIBUTION.json`.
+- Renders a **1080×1920 MP4** with scene transitions, Hindi captions, normalized voice audio, thumbnail, script and upload metadata.
+- Checks that the MP4 contains audio and video, has the expected resolution, has matching audio/video duration, and that required production files exist.
+- Advances the topic cursor only after the artifact upload succeeds.
 
-### One-time authorization (Android-friendly, supervised)
-1. In Google Cloud Console, create/select a project, enable **YouTube Data API v3**, and configure the OAuth consent screen.
-2. Create OAuth credentials and use Google's official OAuth Playground: https://developers.google.com/oauthplayground
-3. In OAuth Playground settings, enable use of your own OAuth credentials and enter the client ID and client secret only on Google's trusted page.
-4. In Step 1, authorize scope `https://www.googleapis.com/auth/youtube.upload` with the intended channel-owning Google account.
-5. In Step 2, exchange the authorization code for tokens and copy the **refresh token**.
-6. In GitHub: repository → Settings → Secrets and variables → Actions → New repository secret. Add the three secrets above. Never paste credentials into chat, source files, commits or screenshots.
-7. Run the workflow manually once. Check YouTube Studio; the Short should be **Private**.
+## Get your finished Short on Android
 
-OAuth consent/testing configuration and Google's API quota/policies may affect uploads. If a refresh token expires or is revoked, repeat authorization. A successful render does not guarantee upload until secrets are configured correctly.
+1. Open the [FACTVERSE Actions page](https://github.com/xnoxt-code/FACTVERSE-AUTOPILOT/actions).
+2. Open the latest successful **FACTVERSE Daily Mystery Short** run.
+3. In **Artifacts**, download `FACTVERSE-Daily-Short`.
+4. Extract the ZIP and review `FACTVERSE_SHORT.mp4`, `quality_report.json`, `captions.srt` and `assets/ATTRIBUTION.json`.
+5. Upload the MP4 manually in YouTube Studio when you are satisfied with the content.
 
-## Android workflow
-Open repository in Chrome → Actions. A successful run creates the `FACTVERSE-Daily-Short` artifact. When YouTube credentials are configured, it also uploads the Short privately.
-Artifacts are retained for 14 days. GitHub Actions usage is subject to GitHub terms and account limits. Have a parent/guardian supervise account authorization and publishing decisions. Never share passwords, OTPs, recovery codes or tokens.
+Artifacts are retained for **14 days**, so download them before they expire.
+
+## Important limitations — read before publishing
+
+- **No YouTube auto-upload:** intentionally removed at the user's request.
+- **No exact vidIQ Bunty voice:** the proprietary Bunty voice is not available as a verified unattended GitHub Actions API. Current voices are the three clearly-labelled Hindi TTS fallbacks above. Do not describe them as Bunty.
+- **No live fact discovery or independent fact-checking:** topics come from the curated `data/facts.json` library. Check the linked source and claims before publishing. The library currently contains a small starter set, not an endless research engine.
+- **Visuals are not guaranteed to be photographs:** vector illustrations fill gaps when no suitable licensed Commons photo is found. Review every scene.
+- **Captions use estimated phrase timing**, not word-level speech alignment.
+- **No background music or sound effects** are included in the current build.
+- GitHub's free Actions allowance, schedule delays, service availability and external TTS rate limits apply. This is not guaranteed unlimited or uninterrupted hosting.
+
+## Repository layout
+
+- `src/generate.py` — narration, scenes, captions, thumbnail, MP4 render and quality checks.
+- `src/visuals.py` — Wikimedia Commons lookup, license filtering and attribution.
+- `data/facts.json` — curated Hindi fact scripts and source links.
+- `data/cursor.txt` — topic rotation state.
+- `.github/workflows/daily.yml` — daily schedule and artifact workflow.
+
+## Troubleshooting
+
+- **No artifact:** open the failed run and inspect the first red step and its log.
+- **TTS provider changes:** check `voice_mode` in `quality_report.json`; a fallback can sound different.
+- **Illustration-heavy video:** Commons may not have returned suitable allowed photos for the selected topic. Review before publishing.
+- **Schedule did not start at exactly 20:00:** scheduled GitHub Actions jobs can be delayed; use **Run workflow** for an immediate render.
+
+## Safety and account access
+
+Keep this repository free of passwords, OAuth tokens and private keys. Never paste secrets into chat, source files, commits or screenshots. Have a parent/guardian supervise account access and publishing decisions.
