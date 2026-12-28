@@ -222,6 +222,8 @@ def render(fact,audio,scene_durations):
     cmd += ["-i",str(audio),"-f","lavfi","-i",f"sine=frequency=55:sample_rate=44100:duration={duration:.3f}"]
     n=len(scene_files); pieces=[f"[{i}:v]scale=1200:2134,crop=1080:1920,zoompan=z='min(zoom+0.0007,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS[v{i}]" for i in range(n)]
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
+    subtitle_path=(OUT/"captions.srt").as_posix()
+    fc+=f";[vbase]subtitles='{subtitle_path}':force_style='FontName=Noto Sans Devanagari,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=220'[vfinal]'
     fc+=f";[{n}:a]volume=1.0[voice];[{n+1}:a]volume=0.025,lowpass=f=160[amb];[voice][amb]amix=inputs=2:duration=first:dropout_transition=2[aout]"
     output=OUT/"FACTVERSE_SHORT.mp4"
     cmd += ["-filter_complex",fc,"-map","[vbase]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
@@ -231,7 +233,11 @@ def render(fact,audio,scene_durations):
     if not video or not sound: raise RuntimeError("Quality check failed: MP4 must contain video and audio streams.")
     if (video.get("width"),video.get("height"))!=(1080,1920): raise RuntimeError("Quality check failed: expected 1080x1920 video.")
     if abs(vd-duration)>1.0: raise RuntimeError(f"Quality check failed: audio/video duration mismatch ({duration:.2f}s vs {vd:.2f}s).")
-    if output.stat().st_size<100000: raise RuntimeError("Quality check failed: MP4 file is unexpectedly small.")
+    if output.stat().st_size<250000: raise RuntimeError("Quality check failed: MP4 file is unexpectedly small.")
+    if sum(1 for p in visual_paths if p and Path(p).exists())<minimum:
+        raise RuntimeError("Quality check failed: insufficient licensed photographic scenes.")
+    if not credits_path.exists():
+        raise RuntimeError("Quality check failed: missing visual attribution report.")
     return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":sum(1 for p in visual_paths if p and Path(p).exists()),"total_scenes":len(scene_files),"quality_check":"PASS — audio/video streams, duration and resolution verified"}
 
 def main():
