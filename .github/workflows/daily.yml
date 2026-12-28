@@ -1,55 +1,44 @@
 name: FACTVERSE Daily Mystery Short
-
 on:
   push:
     branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "30 14 * * *" # 20:00 IST target; GitHub may delay scheduled starts
-
 permissions:
   contents: write
-
 concurrency:
   group: factverse-daily-short
   cancel-in-progress: false
-
 jobs:
   make-short:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
       - name: Install FFmpeg and Hindi fonts
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core espeak-ng
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
           cache-dependency-path: requirements.txt
-
       - name: Install Python packages
         run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
-
       - name: Validate Python modules
-        run: python -m py_compile src/generate.py src/visuals.py
-
+        run: python -m py_compile src/generate.py src/visuals.py src/upload_youtube.py
       - name: Validate topic library
         run: python -c "import json; from pathlib import Path; d=json.loads(Path('data/facts.json').read_text(encoding='utf-8')); assert len(d)>0; print(f'{len(d)} facts loaded')"
-
       - name: Generate Hindi Short and run quality checks
         run: python -m src.generate
-
       - name: Upload finished Short and production files
         uses: actions/upload-artifact@v4
         with:
@@ -57,14 +46,19 @@ jobs:
           path: output/
           if-no-files-found: error
           retention-days: 14
-
+      - name: Upload Short to YouTube (private by default)
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY_STATUS: private
+        run: python -m src.upload_youtube
       - name: Add run summary
         if: success()
         run: |
           echo "## FACTVERSE render successful" >> "$GITHUB_STEP_SUMMARY"
           echo "The MP4, thumbnail, script, captions and quality report are attached as the FACTVERSE-Daily-Short artifact." >> "$GITHUB_STEP_SUMMARY"
           cat output/quality_report.json >> "$GITHUB_STEP_SUMMARY"
-
       - name: Persist topic rotation only after artifact upload succeeds
         if: success()
         run: |
