@@ -249,9 +249,18 @@ def main():
         for i,w in enumerate(weights): run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","lavfi","-i",f"sine=frequency={220+i*15}:sample_rate=44100:duration={total*w/sum(weights):.3f}","-q:a","5",str(paths[i])])
         voice="synthetic test audio — NOT Hindi TTS"
     else: voice=asyncio.run(create_voice_segments(scenes,segment_dir))
+    if not args.mock_audio and voice.startswith("espeak-ng"):
+        raise RuntimeError("Professional voice check failed: only robotic offline Hindi voice was available. Retry later rather than creating a low-quality Short.")
     durations=[probe_duration(p) for p in paths]; audio=OUT/"voice.mp3"; combine_audio_segments(paths,audio); duration=probe_duration(audio)
     if not 25<=duration<=75: raise RuntimeError(f"Voiceover duration {duration:.1f}s is outside accepted 25–75s range.")
     report=render(fact,audio,durations); report["voice_mode"]=voice
+    credits_path=OUT/"assets"/"ATTRIBUTION.json"
+    if credits_path.exists():
+        credits=json.loads(credits_path.read_text(encoding="utf-8"))
+        if credits:
+            credit_lines=[f'{x.get("file","")} — {x.get("author","")} — {x.get("license","")} — {x.get("source","")}' for x in credits]
+            metadata["description"] += "\\n\\nVisual credits (Wikimedia Commons):\\n" + "\\n".join(credit_lines)
+            (OUT/"metadata.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding="utf-8")
     (OUT/"quality_report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     cursor.write_text(str((idx+1)%len(facts))+"\n",encoding="utf-8")
     print("SUCCESS: "+json.dumps(report,ensure_ascii=False))
