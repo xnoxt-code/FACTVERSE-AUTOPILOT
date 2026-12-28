@@ -4,8 +4,9 @@ A GitHub Actions **system**, not an Android app. It creates one Hindi facts/myst
 ## Video generation
 - Scheduled target: 20:00 IST (GitHub may delay scheduled starts).
 - Produces 1080×1920 MP4, thumbnail, script, metadata, SRT captions, voice audio, scene renders and visual attribution.
-- Uses licensed Wikimedia Commons photos where available; otherwise original illustrated artwork.
-- Tries Edge neural Hindi TTS, then Google Hindi TTS. The renderer rejects robotic offline voice for production.
+- Uses licensed Wikimedia Commons photographs only; the workflow stops if it cannot find enough eligible photos.
+- Voice preset: **Bunty-inspired Hindi delivery** using Microsoft's free Edge Hindi neural voice (`hi-IN-MadhurNeural`), with brisk pacing and crisp processing. This is an original approximation, **not vidIQ's proprietary Bunty voice** and not an exact voice clone. No vidIQ credits or paid voice API are used. If neural TTS is unavailable, the workflow fails safely instead of substituting a robotic voice.
+- Optional workflow environment tuning: `FACTVERSE_TTS_RATE` (default `+8%`), `FACTVERSE_TTS_PITCH` (default `+2Hz`), and `FACTVERSE_TTS_VOLUME` (default `+5%`).
 - The curated fact library is small and is not independently fact-checked at runtime. Review every fact and visual before publishing.
 
 ## Optional YouTube upload
