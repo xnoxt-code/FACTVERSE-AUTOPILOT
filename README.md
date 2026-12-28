@@ -8,7 +8,7 @@
 - Manual run is available from **GitHub → Actions → FACTVERSE Daily Mystery Short → Run workflow**.
 - Hindi narration attempts Edge neural TTS first, then Google gTTS, then offline eSpeak-NG as an emergency fallback. The actual provider is recorded in `output/quality_report.json`.
 - Each scene uses a reusable Wikimedia Commons photo when a suitable licensed image is found; otherwise an original vector illustration is generated. Image credits are written to `output/assets/ATTRIBUTION.json`.
-- Renders a **1080×1920 MP4** with scene transitions, Hindi captions, normalized voice audio, thumbnail, script and upload metadata.
+- Renders a **1080×1920 MP4** with scene transitions, Hindi captions, normalized voice audio, an original procedurally generated quiet ambient music bed, thumbnail, script and upload metadata.
 - Checks that the MP4 contains audio and video, has the expected resolution, has matching audio/video duration, and that required production files exist.
 - Advances the topic cursor only after the artifact upload succeeds.
 
@@ -29,7 +29,7 @@ Artifacts are retained for **14 days**, so download them before they expire.
 - **No live fact discovery or independent fact-checking:** topics come from the curated `data/facts.json` library. Check the linked source and claims before publishing. The library currently contains a small starter set, not an endless research engine.
 - **Visuals are not guaranteed to be photographs:** vector illustrations fill gaps when no suitable licensed Commons photo is found. Review every scene.
 - **Captions use estimated phrase timing**, not word-level speech alignment.
-- **No background music or sound effects** are included in the current build.
+- **No dedicated sound-effect library or word-level speech alignment** is included; captions use estimated phrase timing. The ambient bed is original procedurally generated audio, not a licensed song.
 - GitHub's free Actions allowance, schedule delays, service availability and external TTS rate limits apply. This is not guaranteed unlimited or uninterrupted hosting.
 
 ## Repository layout
