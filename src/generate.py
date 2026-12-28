@@ -125,7 +125,22 @@ async def create_voice_segments(scenes,directory):
                     last=exc
                     if attempt<2: await asyncio.sleep(2*attempt)
             if succeeded: break
-        if not succeeded: raise RuntimeError(f"Hindi voice generation failed on scene {index}: {last}")
+        if not succeeded:
+            # Reliable offline fallback: espeak-ng Hindi voice. Less natural than neural TTS,
+            # but allows the daily workflow to complete when the Edge TTS endpoint returns 403.
+            wav_path=directory/f"voice_scene_{index:02d}.wav"
+            try:
+                subprocess.run(["espeak-ng","-v","hi","-s","138","-a","165","-w",str(wav_path),text],
+                               check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+                subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(wav_path),
+                                "-codec:a","libmp3lame","-q:a","4",str(path)],
+                               check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+                wav_path.unlink(missing_ok=True)
+                if not path.exists() or path.stat().st_size<3000:
+                    raise RuntimeError("Offline Hindi fallback produced an empty audio segment.")
+                selected_voice="espeak-ng Hindi (offline fallback)"
+            except Exception as fallback_error:
+                raise RuntimeError(f"Both neural Hindi TTS and offline fallback failed on scene {index}. Edge TTS: {last}; offline fallback: {fallback_error}")
     return selected_voice
 
 def combine_audio_segments(paths,output):
