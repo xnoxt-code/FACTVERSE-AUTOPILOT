@@ -22,7 +22,7 @@ def fetch_commons_images(queries, outdir):
     for index, query in enumerate(queries, 1):
         chosen=None
         for search_term in query_variants(query):
-            params={"action":"query","generator":"search","gsrsearch":search_term,"gsrnamespace":"6","gsrlimit":"60","prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":"1600","format":"json"}
+            params={"action":"query","generator":"search","gsrsearch":search_term,"gsrnamespace":"6","gsrlimit":"60","prop":"imageinfo","iiprop":"url|extmetadata|mime","iiurlwidth":"1600","format":"json"}
             url=API+"?"+urllib.parse.urlencode(params)
             try:
                 payload=None
