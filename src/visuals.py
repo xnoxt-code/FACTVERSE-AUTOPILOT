@@ -30,6 +30,9 @@ def candidate_is_relevant(query, title, meta):
     subject_terms = aliases.get(subject, (subject,))
     if not any(term in searchable for term in subject_terms):
         return False
+    if subject == "venus":
+        if not any(term in searchable for term in ("planet","spacecraft","space","astronomy","nasa","radar","surface","cloud","transit","solar system","orbit","akatsuki","jaxa","pioneer","map","atmosphere")):
+            return False
     # Reject superficially matching images (warning signs, unrelated people/exhibits)
     # when the scene requires a more specific visual context.
     if "forest" in q:
