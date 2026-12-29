@@ -273,7 +273,7 @@ def main():
         for i,w in enumerate(weights): run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","lavfi","-i",f"sine=frequency={220+i*15}:sample_rate=44100:duration={total*w/sum(weights):.3f}","-q:a","5",str(paths[i])])
         voice="synthetic test audio — NOT Hindi TTS"
     else: voice=asyncio.run(create_voice_segments(scenes,segment_dir))
-    if not args.mock_audio and not voice.startswith(("Hindi TTS delivery","Hindi TTS fallback","Hindi TTS emergency fallback")):
+    if not args.mock_audio and not voice.startswith(("Hindi TTS (","Hindi TTS delivery","Hindi TTS fallback","Hindi TTS emergency fallback")):
         raise RuntimeError("Voice quality gate failed: a real Hindi TTS provider is required.")
     durations=[probe_duration(p) for p in paths]; audio=OUT/"voice.mp3"; combine_audio_segments(paths,audio); duration=probe_duration(audio)
     if not 25<=duration<=75: raise RuntimeError(f"Voiceover duration {duration:.1f}s is outside accepted 25–75s range.")
