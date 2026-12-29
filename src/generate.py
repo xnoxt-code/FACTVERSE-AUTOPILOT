@@ -232,11 +232,37 @@ def create_animated_overlay(fact,index,total,duration,path):
                 d.ellipse((cx-r,cy-r,cx+r,cy+r),outline=(218,65,85,240),width=14)
                 d.arc((cx-210,cy-125,cx+210,cy+125),int(360*t),int(360*t+260),fill=(100,195,230,235),width=12)
         elif fact["id"]=="wombat-cubes":
-            lift=int(28*math.sin(2*math.pi*t))
-            for x,y,size in ((340,910,95),(540,860,115),(740,920,80)):
-                y-=lift
-                d.polygon([(x,y),(x+size,y-35),(x+size,y+size-35),(x,y+size)],fill=(190,145,90,220),outline=(255,235,205,240))
-                d.polygon([(x,y),(x+35,y-35),(x+size+35,y-35),(x+size,y)],fill=(225,180,115,235),outline=(255,235,205,240))
+            if index == 1:
+                lift=int(34*math.sin(2*math.pi*t))
+                for x,y,size in ((340,910,95),(540,860,115),(740,920,80)):
+                    y-=lift
+                    d.polygon([(x,y),(x+size,y-35),(x+size,y+size-35),(x,y+size)],fill=(190,145,90,220),outline=(255,235,205,240))
+                    d.polygon([(x,y),(x+35,y-35),(x+size+35,y-35),(x+size,y)],fill=(225,180,115,235),outline=(255,235,205,240))
+            elif index == 2:
+                shift=int(95*math.sin(2*math.pi*t))
+                d.line((230,1010,850,1010),fill=(245,225,190,210),width=9)
+                x=540+shift
+                d.polygon([(x-65,900),(x+20,865),(x+85,900),(x,y+0 if False else 1010)],fill=(205,155,95,235),outline=(255,245,220,245))
+                d.polygon([(x-65,900),(x,y:=865),(x+20,830),(x+20,865)],fill=(235,190,130,240),outline=(255,245,220,245))
+            elif index == 3:
+                for j in range(5):
+                    x=260+j*140
+                    pulse=1+0.12*math.sin(2*math.pi*t+j*0.8)
+                    r=int(30*pulse)
+                    d.rectangle((x-r,900-r,x+r,900+r),outline=(235,185,115,240),width=9)
+                    d.line((x-r,900-r,x+r,900+r),fill=(255,235,205,210),width=4)
+            elif index == 4:
+                for j in range(4):
+                    y=760+j*105
+                    offset=int(45*math.sin(2*math.pi*t+j))
+                    d.arc((260+offset,y,820+offset,y+180),190,350,fill=(220,175,115,225),width=13)
+                d.text((360,1120),"GUT MOTION",font=get_latin_font(30,True),fill=(255,235,205,240))
+            else:
+                for j in range(3):
+                    x=390+j*150
+                    y=890-int(65*math.sin(2*math.pi*t+j*1.4))
+                    d.polygon([(x,y-48),(x+48,y),(x,y+48),(x-48,y)],fill=(195,145,90,225),outline=(255,240,215,245))
+                d.arc((270,780,810,1120),int(360*t),int(360*t+230),fill=(255,220,160,230),width=10)
         elif fact["id"]=="sharks-older-trees":
             x=170+int(740*t)
             d.line((170,940,910,940),fill=(235,235,225,210),width=8)
@@ -395,17 +421,21 @@ def combine_audio_segments(paths,output):
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
     for path in paths: cmd += ["-i",str(path)]
     labels="".join(f"[{i}:a]" for i in range(len(paths)))
-    voice_filter=f"{labels}concat=n={len(paths)}:v=0:a=1,atempo=1.05,highpass=f=85,lowpass=f=11500,equalizer=f=250:t=q:w=1:g=-1.5,equalizer=f=3200:t=q:w=1:g=1.8,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=120,loudnorm=I=-16:TP=-1.5:LRA=9[aout]"
+    voice_filter=f"{labels}concat=n={len(paths)}:v=0:a=1,atempo=1.08,highpass=f=85,lowpass=f=11500,equalizer=f=250:t=q:w=1:g=-1.5,equalizer=f=3200:t=q:w=1:g=1.8,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=120,loudnorm=I=-16:TP=-1.5:LRA=9[aout]"
     cmd += ["-filter_complex",voice_filter,"-map","[aout]","-c:a","libmp3lame","-q:a","4",str(output)]
     run(cmd)
 
 def create_ambient_music(duration, output):
     """Create a quiet, original ambient bed locally; no copyrighted music assets."""
+    # Soft original synth pad (harmonic tones), not broadband noise.
     run([
         "ffmpeg","-y","-hide_banner","-loglevel","error",
-        "-f","lavfi","-i",f"anoisesrc=color=pink:amplitude=0.018:sample_rate=44100:duration={duration:.3f}",
-        "-af","lowpass=f=420,highpass=f=65,volume=0.22,afade=t=in:st=0:d=2,afade=t=out:st="+f"{max(0,duration-3):.3f}"+":d=3",
-        "-ac","2","-c:a","aac","-b:a","96k",str(output)
+        "-f","lavfi","-i",f"sine=frequency=110:sample_rate=44100:duration={duration:.3f}",
+        "-f","lavfi","-i",f"sine=frequency=164.81:sample_rate=44100:duration={duration:.3f}",
+        "-f","lavfi","-i",f"sine=frequency=220:sample_rate=44100:duration={duration:.3f}",
+        "-f","lavfi","-i",f"sine=frequency=329.63:sample_rate=44100:duration={duration:.3f}",
+        "-filter_complex","[0:a]volume=0.12[a0];[1:a]volume=0.075[a1];[2:a]volume=0.045[a2];[3:a]volume=0.025[a3];[a0][a1][a2][a3]amix=inputs=4:normalize=0,lowpass=f=900,highpass=f=70,tremolo=f=0.12:d=0.12,volume=0.45,afade=t=in:st=0:d=2,afade=t=out:st="+f"{max(0,duration-3):.3f}"+":d=3[aout]",
+        "-map","[aout]","-ac","2","-c:a","aac","-b:a","96k",str(output)
     ])
 
 
@@ -511,7 +541,7 @@ def render(fact,audio,scene_durations):
         pieces.extend([base,anim])
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
     # Burn phrase-timed Hindi subtitles into the final video.
-    fc += ";[vbase]subtitles=output/captions.srt:force_style='FontName=Noto Sans Devanagari,FontSize=12,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H99030A14,Outline=2,Shadow=0,Alignment=2,MarginV=190'[vfinal]"
+    fc += ";[vbase]subtitles=output/captions.srt:force_style='FontName=Noto Sans Devanagari,FontSize=8,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H99030A14,Outline=1,Shadow=0,Alignment=2,MarginV=260'[vfinal]"
     output=OUT/"FACTVERSE_SHORT.mp4"
     music=OUT/"ambient_music.m4a"
     sfx=OUT/"scene_sfx.m4a"
@@ -542,7 +572,19 @@ def render(fact,audio,scene_durations):
     unique_visuals=len(visual_hashes)
     if unique_visuals < min(3,len(scene_files)):
         raise RuntimeError(f"Visual variety check failed: only {unique_visuals} distinct scene images.")
-    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"unique_scene_images":unique_visuals,"animated_cartoon_scenes":len(animated_files),"moving_fact_diagrams":len(animated_files),"visual_queries":queries,"voiceover":"Neural Hindi voice attempted first; Google gTTS fallback if unavailable","sound_effects":"original per-scene filtered whoosh accents; listen-check still required","background_music":"original procedurally generated ambient bed mixed quietly under narration","visual_mode":"licensed Wikimedia Commons photographs where available; original vector illustrations fill missing scenes","quality_check":"PASS — streams, sync, resolution, scene image uniqueness, animated overlay files and photo attributions verified"}
+    animated_hashes={hashlib.sha256(p.read_bytes()).hexdigest() for p in animated_files}
+    unique_animations=len(animated_hashes)
+    if unique_animations != len(animated_files):
+        raise RuntimeError(f"Animation variety check failed: {unique_animations}/{len(animated_files)} animated overlays are distinct.")
+    animation_frames=[]
+    for gif in animated_files:
+        with Image.open(gif) as anim:
+            animation_frames.append(getattr(anim,"n_frames",1))
+    if any(count < 2 for count in animation_frames):
+        raise RuntimeError("Animation check failed: a scene overlay contains fewer than two frames.")
+    if photo_count < 2:
+        raise RuntimeError(f"Real-photo quality gate failed: only {photo_count}/{len(scene_files)} relevant reusable photographs were found.")
+    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"unique_scene_images":unique_visuals,"unique_animated_overlays":unique_animations,"animation_frame_counts":animation_frames,"animated_cartoon_scenes":len(animated_files),"moving_fact_diagrams":len(animated_files),"visual_queries":queries,"voiceover":"Microsoft Edge neural Hindi attempted; Google gTTS fallback if unavailable","sound_effects":"original per-scene filtered whoosh accents; peak-limited; listening check remains a manual perceptual check","background_music":"original low-level harmonic synth pad mixed beneath narration","visual_mode":"licensed Wikimedia Commons photographs plus original vector illustrations where needed","quality_check":"PASS — streams, sync, resolution, distinct scene images, distinct multi-frame animations, minimum real-photo coverage and attribution metadata verified"}
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--mock-audio",action="store_true",help="Local render test only; uses synthetic audio, not Hindi TTS."); args=parser.parse_args()
     OUT.mkdir(exist_ok=True); facts=json.loads((ROOT/"data/facts.json").read_text(encoding="utf-8")); validate_facts(facts)
