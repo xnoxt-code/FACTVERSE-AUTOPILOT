@@ -1,4 +1,4 @@
-import argparse, asyncio, json, math, random, subprocess, re, time, urllib.request
+import argparse, asyncio, json, math, random, subprocess, re, time, urllib.request, hashlib
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageEnhance, ImageOps
 from src.visuals import fetch_commons_images
@@ -104,6 +104,48 @@ def make_scene(fact,text,index,total,path,photo=None):
         im=gradient(seed)
         art=ImageDraw.Draw(im,"RGBA")
         draw_subject(art,fact.get("id",""),center=(540,620))
+        # Scene-specific original compositions prevent the same fallback artwork repeating.
+        scene_no=index
+        if fact.get("id")=="saturn-density":
+            gold=(230,190,120,220); pale=(225,230,240,190)
+            if scene_no==1:
+                art.arc((130,300,950,980),195,345,fill=pale,width=7)
+                art.ellipse((790,340,850,400),outline=gold,width=5)
+                art.ellipse((810,360,830,380),fill=gold)
+            elif scene_no==2:
+                art.ellipse((145,950,365,1170),fill=(90,155,220,170),outline=pale,width=6)
+                art.ellipse((690,950,910,1170),fill=(205,155,95,190),outline=gold,width=6)
+                art.arc((175,990,335,1130),190,350,fill=(235,245,255,220),width=7)
+                art.text((205,1190),"WATER",font=get_latin_font(28,True),fill=pale)
+                art.text((720,1190),"SATURN",font=get_latin_font(28,True),fill=gold)
+            elif scene_no==3:
+                art.arc((160,340,920,1100),20,320,fill=pale,width=12)
+                art.arc((220,400,860,1040),30,310,fill=gold,width=10)
+                art.ellipse((475,555,605,685),outline=(240,220,180,220),width=5)
+                art.line((540,690,540,890),fill=pale,width=5)
+                art.text((370,910),"GAS GIANT",font=get_latin_font(32,True),fill=gold)
+            elif scene_no==4:
+                for j in range(6):
+                    yy=350+j*105
+                    art.arc((180,yy,900,yy+170),5,175,fill=(190+j*7,150+j*5,105+j*4,175),width=13)
+                art.ellipse((465,430,615,580),outline=pale,width=5)
+                art.text((350,1110),"HYDROGEN  •  HELIUM",font=get_latin_font(25,True),fill=gold)
+            else:
+                for j in range(4):
+                    rr=220+j*65
+                    art.arc((540-rr,620-rr//2,540+rr,620+rr//2),195,345,fill=(225,190-j*8,130,170),width=7)
+                for x0,y0 in [(210,430),(850,520),(300,900),(780,920)]:
+                    art.ellipse((x0-16,y0-16,x0+16,y0+16),fill=pale)
+        else:
+            motif=scene_no%4
+            if motif==1: art.arc((130,300,950,1100),205,335,fill=(235,210,160,170),width=7)
+            elif motif==2:
+                for rr in (70,125,180): art.ellipse((540-rr,620-rr,540+rr,620+rr),outline=(225,190,130,110),width=4)
+            elif motif==3:
+                art.line((160,930,920,360),fill=(225,190,130,150),width=8)
+                art.ellipse((820,330,900,410),outline=(235,225,195,180),width=5)
+            else:
+                for x0 in (250,540,830): art.ellipse((x0-28,930,x0+28,986),outline=(235,210,160,170),width=5)
         art.rounded_rectangle((85,260,995,1020),radius=44,outline=(214,170,92,95),width=3)
     # Keep most of the real photograph or original illustration visible; reserve only a slim lower subtitle band.
     overlay=Image.new("RGBA",(W,H),(0,0,0,0)); od=ImageDraw.Draw(overlay)
@@ -257,7 +299,11 @@ def render(fact,audio,scene_durations):
     if len(credits)<photo_count: raise RuntimeError("Quality check failed: not every downloaded photograph has attribution metadata.")
     if not all(p.exists() and p.stat().st_size>10000 for p in scene_files):
         raise RuntimeError("Quality check failed: one or more scene image files are missing or too small.")
-    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"background_music":"original procedurally generated ambient bed mixed quietly under narration","visual_mode":"licensed Wikimedia Commons photographs where available; original vector illustrations fill missing scenes","quality_check":"PASS — audio/video streams, duration, resolution, scene assets and available photo attributions verified"}
+    visual_hashes={hashlib.sha256(p.read_bytes()).hexdigest() for p in scene_files}
+    unique_visuals=len(visual_hashes)
+    if unique_visuals < min(3,len(scene_files)):
+        raise RuntimeError(f"Visual variety check failed: only {unique_visuals} distinct scene images.")
+    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"unique_scene_images":unique_visuals,"background_music":"original procedurally generated ambient bed mixed quietly under narration","visual_mode":"licensed Wikimedia Commons photographs where available; original vector illustrations fill missing scenes","quality_check":"PASS — audio/video streams, duration, resolution, distinct scene images and available photo attributions verified"}
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--mock-audio",action="store_true",help="Local render test only; uses synthetic audio, not Hindi TTS."); args=parser.parse_args()
     OUT.mkdir(exist_ok=True); facts=json.loads((ROOT/"data/facts.json").read_text(encoding="utf-8")); validate_facts(facts)
