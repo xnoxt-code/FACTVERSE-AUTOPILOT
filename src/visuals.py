@@ -19,6 +19,10 @@ def candidate_is_relevant(query, title, meta):
     description = meta.get("ImageDescription", {}).get("value", "")
     categories = meta.get("Categories", {}).get("value", "")
     object_name = meta.get("ObjectName", {}).get("value", "")
+    title_text = re.sub(r"[^a-z0-9]+", " ", title.lower())
+    object_text = re.sub(r"[^a-z0-9]+", " ", object_name.lower())
+    if any(term in title_text + " " + object_text for term in ("poem","painting","poster","warning sign","map","diagram","illustration","drawing","statue","sculpture","collage","blanket","crochet","knit","textile")):
+        return False
     searchable = re.sub(r"<[^>]+>", " ", " ".join((title, description, categories, object_name))).lower()
     searchable = re.sub(r"[^a-z0-9]+", " ", searchable)
     q = query.lower()
