@@ -126,7 +126,7 @@ def draw_scene_overlay(im,fact,index,total):
     elif fact["id"]=="sharks-older-trees":
         if index in (1,2,3):
             d.line((140,1060,940,1060),fill=white,width=8)
-            for x,label,col in ((260,"SHARKS",blue),(780,"TREES",gold)):
+            for x,label,col in ((260,"SHARKS",blue),(660,"TREES",gold)):
                 d.ellipse((x-42,1018,x+42,1102),fill=col,outline=white,width=3)
                 d.text((x-95,1140),label,font=get_latin_font(30,True),fill=white)
         else:
@@ -140,8 +140,6 @@ def draw_scene_overlay(im,fact,index,total):
             d.text((675,1110),"SATURN",font=get_latin_font(24,True),fill=gold)
         else:
             d.arc((170,650,910,1390),195,345,fill=gold,width=15)
-    d.rounded_rectangle((850,1430,1010,1495),radius=18,fill=(3,9,20,210),outline=gold,width=2)
-    d.text((878,1447),f"SCENE {index}/{total}",font=get_latin_font(19,True),fill=white)
 
 
 def create_animated_overlay(fact,index,total,duration,path):
@@ -467,7 +465,7 @@ def create_ambient_music(duration, output):
         "-f","lavfi","-i",f"sine=frequency=164.81:sample_rate=44100:duration={duration:.3f}",
         "-f","lavfi","-i",f"sine=frequency=220:sample_rate=44100:duration={duration:.3f}",
         "-f","lavfi","-i",f"sine=frequency=329.63:sample_rate=44100:duration={duration:.3f}",
-        "-filter_complex","[0:a]volume=0.12[a0];[1:a]volume=0.075[a1];[2:a]volume=0.045[a2];[3:a]volume=0.025[a3];[a0][a1][a2][a3]amix=inputs=4:normalize=0,lowpass=f=900,highpass=f=70,tremolo=f=0.12:d=0.12,volume=0.45,afade=t=in:st=0:d=2,afade=t=out:st="+f"{max(0,duration-3):.3f}"+":d=3[aout]",
+        "-filter_complex","[0:a]volume=0.12[a0];[1:a]volume=0.075[a1];[2:a]volume=0.045[a2];[3:a]volume=0.025[a3];[a0][a1][a2][a3]amix=inputs=4:normalize=0,lowpass=f=900,highpass=f=70,tremolo=f=0.12:d=0.12,volume=3.0,afade=t=in:st=0:d=2,afade=t=out:st="+f"{max(0,duration-3):.3f}"+":d=3[aout]",
         "-map","[aout]","-ac","2","-c:a","aac","-b:a","96k",str(output)
     ])
 
@@ -484,7 +482,7 @@ def create_scene_sfx(scene_durations, output):
     cutoffs=[1800,2600,1400,3200,2100]
     for i,start in enumerate(starts):
         delay=int(start*1000)
-        labels.append(f"[{i}:a]highpass=f=180,lowpass=f={cutoffs[i%len(cutoffs)]},volume=0.28,afade=t=in:st=0:d=0.16,afade=t=out:st=0.42:d=0.34,adelay={delay}|{delay}[s{i}]")
+        labels.append(f"[{i}:a]highpass=f=180,lowpass=f={cutoffs[i%len(cutoffs)]},volume=0.70,afade=t=in:st=0:d=0.16,afade=t=out:st=0.42:d=0.34,adelay={delay}|{delay}[s{i}]")
     mix="".join(f"[s{i}]" for i in range(len(starts)))
     fc=";".join(labels)+f";{mix}amix=inputs={len(starts)}:duration=longest:normalize=0,alimiter=limit=0.75[out]"
     cmd += ["-filter_complex",fc,"-map","[out]","-c:a","aac","-b:a","96k",str(output)]
@@ -581,7 +579,7 @@ def render(fact,audio,scene_durations):
     create_ambient_music(duration,music)
     create_scene_sfx(scene_durations,sfx)
     cmd += ["-i",str(music),"-i",str(sfx)]
-    fc+=f";[{2*n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10[voicebed];[{2*n+1}:a]volume=0.10[amb];[{2*n+2}:a]volume=0.55[sfxbed];[voicebed][amb][sfxbed]amix=inputs=3:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
+    fc+=f";[{2*n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10[voicebed];[{2*n+1}:a]volume=0.80[amb];[{2*n+2}:a]volume=0.80[sfxbed];[voicebed][amb][sfxbed]amix=inputs=3:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[aout]"
     cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd)
     make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
@@ -652,7 +650,7 @@ def main():
     if credits_path.exists():
         credits=json.loads(credits_path.read_text(encoding="utf-8"))
         if credits:
-            credit_lines=[f'{x.get("file","")} — {x.get("author","")} — {x.get("license","")} — {x.get("source","")}' for x in credits]
+            credit_lines=[f'{x.get("file","")} — {re.sub(r"<[^>]+>","",x.get("author",""))} — {x.get("license","")} — {x.get("source","")}' for x in credits]
             metadata["description"] += "\n\nVisual credits (Wikimedia Commons):\n" + "\n".join(credit_lines)
             (OUT/"metadata.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding="utf-8")
     (OUT/"quality_report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
