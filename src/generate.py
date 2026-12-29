@@ -143,6 +143,72 @@ def draw_scene_overlay(im,fact,index,total):
     d.rounded_rectangle((850,1430,1010,1495),radius=18,fill=(3,9,20,210),outline=gold,width=2)
     d.text((878,1447),f"SCENE {index}/{total}",font=get_latin_font(19,True),fill=white)
 
+
+def create_animated_overlay(fact,index,total,duration,path):
+    """Create a looping transparent cartoon host plus a moving fact diagram for one scene."""
+    frames=[]
+    palette={"venus-day":(220,145,78),"octopus-hearts":(177,112,145),"wombat-cubes":(160,120,88),"sharks-older-trees":(90,155,180),"saturn-density":(205,160,100)}
+    accent=palette.get(fact.get("id"),(225,175,95))
+    for frame_no in range(8):
+        im=Image.new("RGBA",(W,H),(0,0,0,0)); d=ImageDraw.Draw(im,"RGBA")
+        t=frame_no/8
+        # Moving, fact-relevant diagram near the middle of the frame.
+        cx,cy=540,900
+        if fact["id"] in ("venus-day","saturn-density"):
+            d.arc((cx-260,cy-170,cx+260,cy+170),190,350,fill=(*accent,220),width=12)
+            a=math.pi*(1.05+0.9*t)
+            px=cx+int(250*math.cos(a)); py=cy+int(155*math.sin(a))
+            d.ellipse((px-22,py-22,px+22,py+22),fill=(255,225,160,245),outline=(255,255,255,240),width=4)
+        elif fact["id"]=="octopus-hearts":
+            pulse=1+0.16*math.sin(2*math.pi*t)
+            for x,y in ((330,900),(540,790),(750,900)):
+                r=int(34*pulse)
+                d.ellipse((x-r,y-r,x+r,y+r),fill=(218,65,85,210),outline=(255,235,230,240),width=5)
+            d.line((330,980,540,860,750,980),fill=(100,195,230,230),width=10)
+        elif fact["id"]=="wombat-cubes":
+            lift=int(28*math.sin(2*math.pi*t))
+            for x,y,size in ((340,910,95),(540,860,115),(740,920,80)):
+                y-=lift
+                d.polygon([(x,y),(x+size,y-35),(x+size,y+size-35),(x,y+size)],fill=(190,145,90,220),outline=(255,235,205,240))
+                d.polygon([(x,y),(x+35,y-35),(x+size+35,y-35),(x+size,y)],fill=(225,180,115,235),outline=(255,235,205,240))
+        elif fact["id"]=="sharks-older-trees":
+            x=170+int(740*t)
+            d.line((170,940,910,940),fill=(235,235,225,210),width=8)
+            d.ellipse((x-28,912,x+28,968),fill=(*accent,245),outline=(255,255,255,245),width=5)
+            d.polygon([(x,980),(x-18,950),(x+18,950)],fill=(*accent,245))
+        # Small animated cartoon explainer character, different pose every frame.
+        bob=int(12*math.sin(2*math.pi*t))
+        x,y=850,1190+bob
+        skin=(245,205,160,255); shirt=(*accent,255); ink=(25,27,36,255)
+        # legs and shoes
+        d.line((x-38,y+210,x-55,y+285),fill=ink,width=18)
+        d.line((x+38,y+210,x+55,y+285),fill=ink,width=18)
+        d.ellipse((x-88,y+270,x-25,y+300),fill=ink); d.ellipse((x+25,y+270,x+88,y+300),fill=ink)
+        # torso
+        d.rounded_rectangle((x-78,y+85,x+78,y+225),radius=42,fill=shirt,outline=(255,245,220,255),width=6)
+        # arms wave
+        arm=int(35*math.sin(2*math.pi*t))
+        d.line((x-65,y+115,x-125,y+175),fill=skin,width=24)
+        d.line((x+65,y+115,x+135,y+35+arm),fill=skin,width=24)
+        d.ellipse((x+118,y+15+arm,x+155,y+52+arm),fill=skin,outline=ink,width=3)
+        # head, ears, hair, face
+        d.ellipse((x-100,y-75,x-55,y-25),fill=skin,outline=ink,width=4)
+        d.ellipse((x+55,y-75,x+100,y-25),fill=skin,outline=ink,width=4)
+        d.ellipse((x-88,y-120,x+88,y+65),fill=skin,outline=ink,width=6)
+        d.arc((x-92,y-145,x+92,y+30),180,355,fill=(45,35,32,255),width=18)
+        blink=frame_no in (3,4)
+        if blink:
+            d.line((x-48,y-25,x-20,y-25),fill=ink,width=7); d.line((x+20,y-25,x+48,y-25),fill=ink,width=7)
+        else:
+            d.ellipse((x-48,y-38,x-24,y-5),fill=ink); d.ellipse((x+24,y-38,x+48,y-5),fill=ink)
+        d.arc((x-30,y-5,x+30,y+35),5,175,fill=(130,55,55,255),width=5)
+        d.ellipse((x-13,y-5,x+13,y+8),fill=(220,120,110,110))
+        # collar badge
+        d.ellipse((x-20,y+100,x+20,y+140),fill=(255,245,220,255),outline=ink,width=3)
+        d.text((x-13,y+106),"F",font=get_latin_font(25,True),fill=ink)
+        frames.append(im)
+    frames[0].save(path,save_all=True,append_images=frames[1:],duration=125,loop=0,disposal=2,optimize=True)
+
 def make_scene(fact,text,index,total,path,photo=None):
     if photo and Path(photo).exists():
         raw=Image.open(photo).convert("RGB")
@@ -228,27 +294,37 @@ def make_scene(fact,text,index,total,path,photo=None):
     d.rounded_rectangle((48,1850,progress_x,1864),radius=7,fill=(245,190,83,255))
     im.save(path,quality=96)
 async def create_voice_segments(scenes,directory):
-    """Use the already-verified free Hindi Google TTS path; avoid Edge's recurring 403."""
+    """Try free Microsoft neural Hindi voice first; fall back to Google Hindi TTS if blocked."""
     from gtts import gTTS
+    import edge_tts
 
     directory.mkdir(parents=True,exist_ok=True)
     paths=[directory/f"voice_scene_{i:02d}.mp3" for i in range(1,len(scenes)+1)]
+    provider="Microsoft Edge Neural Hindi (hi-IN-MadhurNeural)"
     for text,path in zip(scenes,paths):
-        last_error=None
-        for attempt in range(1,4):
-            try:
-                gTTS(text=text,lang="hi",slow=False).save(str(path))
-                if not path.exists() or path.stat().st_size < 1000:
-                    raise RuntimeError("Google TTS returned an empty audio segment.")
-                break
-            except Exception as exc:
-                last_error=exc
-                path.unlink(missing_ok=True)
-                if attempt<3: await asyncio.sleep(2*attempt)
-        else:
-            for partial in paths: partial.unlink(missing_ok=True)
-            raise RuntimeError(f"Google Hindi TTS unavailable after 3 attempts: {last_error}")
-    return "Hindi TTS (free Google gTTS Hindi; slightly faster 1.08x mastering; not the proprietary vidIQ Bunty voice)"
+        edge_ok=False
+        try:
+            communicate=edge_tts.Communicate(text=text,voice="hi-IN-MadhurNeural",rate="+7%",volume="+0%")
+            await communicate.save(str(path))
+            edge_ok=path.exists() and path.stat().st_size>1000
+        except Exception:
+            path.unlink(missing_ok=True)
+        if not edge_ok:
+            provider="Google gTTS Hindi fallback (free; less expressive)"
+            last_error=None
+            for attempt in range(1,4):
+                try:
+                    gTTS(text=text,lang="hi",slow=False).save(str(path))
+                    if not path.exists() or path.stat().st_size<1000:
+                        raise RuntimeError("Google TTS returned an empty audio segment.")
+                    break
+                except Exception as exc:
+                    last_error=exc; path.unlink(missing_ok=True)
+                    if attempt<3: await asyncio.sleep(2*attempt)
+            else:
+                for partial in paths: partial.unlink(missing_ok=True)
+                raise RuntimeError(f"Both free Hindi TTS paths unavailable: {last_error}")
+    return provider
 def combine_audio_segments(paths,output):
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
     for path in paths: cmd += ["-i",str(path)]
@@ -353,9 +429,20 @@ def render(fact,audio,scene_durations):
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
     for p,sd in zip(scene_files,scene_durations):
         cmd += ["-loop","1","-framerate","30","-t",f"{sd:.4f}","-i",str(p)]
+    animated_files=[]
+    for i,sd in enumerate(scene_durations,1):
+        gif=OUT/f"animated_scene{i:02}.gif"
+        create_animated_overlay(fact,i,len(scene_files),sd,gif)
+        animated_files.append(gif)
+    for gif in animated_files:
+        cmd += ["-ignore_loop","0","-i",str(gif)]
     cmd += ["-i",str(audio)]
     n=len(scene_files)
-    pieces=[f"[{i}:v]scale=1080:1920,zoompan=z='min(zoom+0.0012,1.14)':x='iw/2-(iw/zoom/2)+sin(on/38)*24':y='ih/2-(ih/zoom/2)+cos(on/46)*18':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.18,fade=t=out:st={max(0,scene_durations[i]-0.18):.4f}:d=0.18[v{i}]" for i in range(n)]
+    pieces=[]
+    for i in range(n):
+        base=f"[{i}:v]scale=1080:1920,zoompan=z='min(zoom+0.0012,1.14)':x='iw/2-(iw/zoom/2)+sin(on/38)*24':y='ih/2-(ih/zoom/2)+cos(on/46)*18':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS[base{i}]"
+        anim=f"[base{i}][{n+i}:v]overlay=0:0:shortest=1,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.18,fade=t=out:st={max(0,scene_durations[i]-0.18):.4f}:d=0.18[v{i}]"
+        pieces.extend([base,anim])
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
     # Burn phrase-timed Hindi subtitles into the final video.
     fc += ";[vbase]subtitles=output/captions.srt:force_style='FontName=Noto Sans Devanagari,FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H99030A14,Outline=2,Shadow=0,Alignment=2,MarginV=235'[vfinal]"
@@ -365,7 +452,7 @@ def render(fact,audio,scene_durations):
     create_ambient_music(duration,music)
     create_scene_sfx(scene_durations,sfx)
     cmd += ["-i",str(music),"-i",str(sfx)]
-    fc+=f";[{n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10[voicebed];[{n+1}:a]volume=0.10[amb];[{n+2}:a]volume=0.55[sfxbed];[voicebed][amb][sfxbed]amix=inputs=3:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
+    fc+=f";[{2*n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10[voicebed];[{2*n+1}:a]volume=0.10[amb];[{2*n+2}:a]volume=0.55[sfxbed];[voicebed][amb][sfxbed]amix=inputs=3:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
     cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd)
     make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
