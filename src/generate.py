@@ -173,7 +173,7 @@ def create_animated_overlay(fact,index,total,duration,path):
             elif index == 4:
                 angle=math.pi*(0.15+0.7*t)
                 d.ellipse((cx-250,cy-105,cx+250,cy+105),outline=(*accent,220),width=14)
-                d.line((cx-245,cy+int(105*math.sin(angle)),cx+245,cy-int(105*math.sin(angle)),fill=(255,245,225,230),width=7)
+                d.line((cx-245,cy+int(105*math.sin(angle)),cx+245,cy-int(105*math.sin(angle))),fill=(255,245,225,230),width=7)
             else:
                 radius=115+int(12*math.sin(2*math.pi*t))
                 d.ellipse((cx-radius,cy-radius,cx+radius,cy+radius),outline=(*accent,235),width=12)
