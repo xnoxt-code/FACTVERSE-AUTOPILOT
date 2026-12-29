@@ -154,7 +154,31 @@ def create_animated_overlay(fact,index,total,duration,path):
         t=frame_no/8
         # Moving, fact-relevant diagram near the middle of the frame.
         cx,cy=540,900
-        if fact["id"] in ("venus-day","saturn-density"):
+        if fact["id"] == "saturn-density":
+            if index == 1:
+                d.arc((cx-260,cy-170,cx+260,cy+170),190,350,fill=(*accent,220),width=12)
+                a=math.pi*(1.05+0.9*t)
+                px=cx+int(250*math.cos(a)); py=cy+int(155*math.sin(a))
+                d.ellipse((px-22,py-22,px+22,py+22),fill=(255,225,160,245),outline=(255,255,255,240),width=4)
+            elif index == 2:
+                d.rounded_rectangle((250,760,830,820),radius=25,fill=(70,145,215,190),outline=(245,245,235,230),width=4)
+                d.rounded_rectangle((250,870,830,930),radius=25,fill=(195,145,85,190),outline=(245,220,175,230),width=4)
+                marker=250+int(580*(0.69+0.08*math.sin(2*math.pi*t)))
+                d.line((marker,735,marker,955),fill=(255,255,255,245),width=9)
+            elif index == 3:
+                for j in range(18):
+                    a=2*math.pi*(j/18+t)
+                    x=cx+int(210*math.cos(a)); y=cy+int(115*math.sin(a))
+                    d.ellipse((x-9,y-9,x+9,y+9),fill=(225,205,165,230))
+            elif index == 4:
+                angle=math.pi*(0.15+0.7*t)
+                d.ellipse((cx-250,cy-105,cx+250,cy+105),outline=(*accent,220),width=14)
+                d.line((cx-245,cy+int(105*math.sin(angle)),cx+245,cy-int(105*math.sin(angle)),fill=(255,245,225,230),width=7)
+            else:
+                radius=115+int(12*math.sin(2*math.pi*t))
+                d.ellipse((cx-radius,cy-radius,cx+radius,cy+radius),outline=(*accent,235),width=12)
+                d.arc((cx-190,cy-90,cx+190,cy+90),int(360*t),int(360*t+220),fill=(245,220,170,240),width=10)
+        elif fact["id"] == "venus-day":
             d.arc((cx-260,cy-170,cx+260,cy+170),190,350,fill=(*accent,220),width=12)
             a=math.pi*(1.05+0.9*t)
             px=cx+int(250*math.cos(a)); py=cy+int(155*math.sin(a))
@@ -445,7 +469,7 @@ def render(fact,audio,scene_durations):
         pieces.extend([base,anim])
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
     # Burn phrase-timed Hindi subtitles into the final video.
-    fc += ";[vbase]subtitles=output/captions.srt:force_style='FontName=Noto Sans Devanagari,FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H99030A14,Outline=2,Shadow=0,Alignment=2,MarginV=235'[vfinal]"
+    fc += ";[vbase]subtitles=output/captions.srt:force_style='FontName=Noto Sans Devanagari,FontSize=12,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H99030A14,Outline=2,Shadow=0,Alignment=2,MarginV=190'[vfinal]"
     output=OUT/"FACTVERSE_SHORT.mp4"
     music=OUT/"ambient_music.m4a"
     sfx=OUT/"scene_sfx.m4a"
