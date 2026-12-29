@@ -5,7 +5,7 @@ from PIL import Image
 API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = "FACTVERSE-V2/1.1 (educational short-video renderer)"
 
-STOP = {"the","and","for","with","from","into","near","over","under","in","on","of","a","an","image","photo","photograph","space","ancient","prehistoric","great","white","australian","wildlife","walking","natural","digestive","system","scientific","diagram","habitat","underwater","swimming","museum","reconstruction"}
+STOP = {"the","and","for","with","from","into","near","over","under","in","on","of","a","an","image","photo","photograph","space","planet","ancient","prehistoric","great","white","australian","wildlife","walking","natural","digestive","system","scientific","diagram","habitat","underwater","swimming","museum","reconstruction"}
 
 def query_variants(query):
     words=[w for w in re.findall(r"[A-Za-z0-9]+", query) if len(w)>2 and w.lower() not in STOP]
