@@ -222,11 +222,7 @@ def make_scene(fact,text,index,total,path,photo=None):
     head_font=get_font(49,True); head_lines=wrap(d,headline,head_font,900); yy=290
     for line in head_lines[:3]:
         d.text((82,yy),line,font=head_font,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,180)); yy+=66
-    d.rounded_rectangle((48,1510,1032,1805),radius=30,fill=(3,8,18,220),outline=(245,190,83,170),width=3)
-    d.text((82,1540),"DUNIYA KE ANSUNE RAAZ",font=get_latin_font(19,True),fill=(245,190,83,255))
-    font=get_font(34,True); lines=wrap(d,text,font,900); y=1610
-    for line in lines[:3]:
-        d.text((82,y),line,font=font,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,220)); y+=52
+    # Timed narration captions are burned in from captions.srt during final rendering.
     # Animated-render progress indicator, kept clear of platform UI edges.
     d.rounded_rectangle((48,1850,1032,1864),radius=7,fill=(255,255,255,45))
     progress_x=48+int(984*index/max(1,total))
@@ -258,7 +254,8 @@ def combine_audio_segments(paths,output):
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
     for path in paths: cmd += ["-i",str(path)]
     labels="".join(f"[{i}:a]" for i in range(len(paths)))
-    cmd += ["-filter_complex",f"{labels}concat=n={len(paths)}:v=0:a=1,atempo=1.08[aout]","-map","[aout]","-c:a","libmp3lame","-q:a","4",str(output)]
+    voice_filter=f"{labels}concat=n={len(paths)}:v=0:a=1,atempo=1.05,highpass=f=85,lowpass=f=11500,equalizer=f=250:t=q:w=1:g=-1.5,equalizer=f=3200:t=q:w=1:g=1.8,acompressor=threshold=-20dB:ratio=2.2:attack=15:release=120,loudnorm=I=-16:TP=-1.5:LRA=9[aout]"
+    cmd += ["-filter_complex",voice_filter,"-map","[aout]","-c:a","libmp3lame","-q:a","4",str(output)]
     run(cmd)
 
 def create_ambient_music(duration, output):
@@ -320,9 +317,9 @@ def make_thumbnail(fact,scene_file,path):
     d=ImageDraw.Draw(thumb,"RGBA"); d.rectangle((0,0,1280,720),fill=(0,0,0,125))
     d.rounded_rectangle((55,45,650,110),radius=22,fill=(176,127,52,240))
     d.text((82,60),"FACTVERSE  /  "+fact["category"],font=get_latin_font(25,True),fill=(255,255,255,255))
-    lines=wrap(d,fact["topic"],get_font(56,True),1120); yy=325-len(lines)*72//2
+    lines=wrap(d,fact.get("hook",fact["topic"]),get_font(58,True),1120); yy=325-len(lines)*76//2
     for line in lines:
-        d.text((70,yy),line,font=get_font(56,True),fill=(255,250,235,255),stroke_width=2,stroke_fill=(0,0,0,255)); yy+=72
+        d.text((70,yy),line,font=get_font(58,True),fill=(255,250,235,255),stroke_width=2,stroke_fill=(0,0,0,255)); yy+=76
     d.text((70,640),"DUNIYA KE ANSUNE RAAZ",font=get_latin_font(25,True),fill=(225,185,110,255)); thumb.save(path,quality=92)
 
 def validate_facts(facts):
@@ -361,8 +358,8 @@ def render(fact,audio,scene_durations):
     n=len(scene_files)
     pieces=[f"[{i}:v]scale=1080:1920,zoompan=z='min(zoom+0.0012,1.14)':x='iw/2-(iw/zoom/2)+sin(on/38)*24':y='ih/2-(ih/zoom/2)+cos(on/46)*18':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.18,fade=t=out:st={max(0,scene_durations[i]-0.18):.4f}:d=0.18[v{i}]" for i in range(n)]
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
-    # Captions are already burned into each scene PNG; avoid overlaying the SRT a second time.
-    fc += ";[vbase]null[vfinal]"
+    # Burn phrase-timed Hindi subtitles into the final video.
+    fc += ";[vbase]subtitles=output/captions.srt:force_style='FontName=Noto Sans Devanagari,FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H99030A14,Outline=2,Shadow=0,Alignment=2,MarginV=235'[vfinal]"
     output=OUT/"FACTVERSE_SHORT.mp4"
     music=OUT/"ambient_music.m4a"
     sfx=OUT/"scene_sfx.m4a"
@@ -401,7 +398,9 @@ def main():
     try: idx=int(cursor.read_text().strip())%len(facts)
     except (ValueError,OSError): idx=0
     fact=facts[idx]; scenes=fact["scenes"]; (OUT/"script.txt").write_text(" ".join(scenes),encoding="utf-8")
-    metadata={"title":fact["topic"]+" | FACTVERSE #shorts","description":fact["topic"]+"\n\nSource: "+fact["source_name"]+" — "+fact["source"]+"\n\nFACTVERSE — Duniya Ke Ansune Raaz","hashtags":["#Facts","#Mystery","#HindiFacts","#Shorts"],"source":fact["source"]}
+    hook=fact.get("hook",fact["topic"]).strip()
+    tags=["Hindi facts","amazing facts","mystery facts","science facts","unknown facts","FACTVERSE","shorts"]
+    metadata={"title":hook[:78].rstrip()+" | FACTVERSE #shorts","description":hook+"\\n\\n"+fact["topic"]+"\\n\\nIs short mein janiye ek hairaan karne wala fact, simple Hindi explanation ke saath.\\n\\nSource: "+fact["source_name"]+" — "+fact["source"]+"\\n\\nFACTVERSE — Duniya Ke Ansune Raaz","hashtags":["#HindiFacts","#AmazingFacts","#Mystery","#ScienceFacts","#Shorts"],"tags":tags,"source":fact["source"],"review_required":True}
     (OUT/"metadata.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding="utf-8")
     segment_dir=OUT/"voice_segments"; paths=[segment_dir/f"voice_scene_{i:02d}.mp3" for i in range(1,len(scenes)+1)]
     if args.mock_audio:
