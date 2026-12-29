@@ -93,12 +93,10 @@ def draw_subject(draw, fact_id, center=(800,520)):
     else: draw.ellipse((x-140,y-140,x+140,y+140),outline=gold,width=6)
 
 
-    draw_scene_overlay(im,fact,index,total)
-    # Keep most of the real photograph or original illustration visible; reserve only a slim lower subtitle band.
+def draw_scene_overlay(im,fact,index,total):
     """Add fact-specific editorial diagrams on top of photos or illustrations."""
     d=ImageDraw.Draw(im,"RGBA")
     gold=(246,190,83,235); white=(245,245,238,225); blue=(90,180,235,225)
-    # Compact scene-specific visual callout, deliberately changes meaning per scene.
     if fact["id"]=="venus-day":
         if index in (1,2):
             d.arc((170,620,910,1360),195,345,fill=gold,width=12)
@@ -119,9 +117,9 @@ def draw_subject(draw, fact_id, center=(800,520)):
             d.text((230,965),"3 HEARTS  •  8 ARMS",font=get_latin_font(38,True),fill=white)
     elif fact["id"]=="wombat-cubes":
         if index in (1,2,5):
-            for x,y,s in ((330,920,95),(540,850,120),(750,930,80)):
-                d.polygon([(x,y),(x+s,y-35),(x+s,y+s-35),(x,y+s)],fill=(192,145,91,220),outline=white)
-                d.polygon([(x,y),(x+35,y-35),(x+s+35,y-35),(x+s,y)],fill=(225,180,115,235),outline=white)
+            for x,y,size in ((330,920,95),(540,850,120),(750,930,80)):
+                d.polygon([(x,y),(x+size,y-35),(x+size,y+size-35),(x,y+size)],fill=(192,145,91,220),outline=white)
+                d.polygon([(x,y),(x+35,y-35),(x+size+35,y-35),(x+size,y)],fill=(225,180,115,235),outline=white)
         else:
             d.rounded_rectangle((140,900,940,1180),radius=28,fill=(4,12,25,210),outline=gold,width=4)
             d.text((210,950),"DIGESTION → CUBE SHAPE",font=get_latin_font(32,True),fill=white)
@@ -142,7 +140,6 @@ def draw_subject(draw, fact_id, center=(800,520)):
             d.text((675,1110),"SATURN",font=get_latin_font(24,True),fill=gold)
         else:
             d.arc((170,650,910,1390),195,345,fill=gold,width=15)
-    # Every scene gets a small, legible scene marker.
     d.rounded_rectangle((850,1430,1010,1495),radius=18,fill=(3,9,20,210),outline=gold,width=2)
     d.text((878,1447),f"SCENE {index}/{total}",font=get_latin_font(19,True),fill=white)
 
