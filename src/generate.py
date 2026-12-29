@@ -130,9 +130,9 @@ async def create_voice_segments(scenes,directory):
 
     directory.mkdir(parents=True,exist_ok=True)
     selected_voice=os.environ.get("FACTVERSE_TTS_VOICE","hi-IN-MadhurNeural")
-    rate=os.environ.get("FACTVERSE_TTS_RATE","+15%")
-    pitch=os.environ.get("FACTVERSE_TTS_PITCH","+3Hz")
-    volume=os.environ.get("FACTVERSE_TTS_VOLUME","+8%")
+    rate=os.environ.get("FACTVERSE_TTS_RATE","+20%")
+    pitch=os.environ.get("FACTVERSE_TTS_PITCH","+0Hz")
+    volume=os.environ.get("FACTVERSE_TTS_VOLUME","+0%")
     if selected_voice != "hi-IN-MadhurNeural":
         raise RuntimeError("Unsupported FACTVERSE_TTS_VOICE. Use hi-IN-MadhurNeural.")
 
@@ -154,7 +154,7 @@ async def create_voice_segments(scenes,directory):
                     if attempt<3: await asyncio.sleep(2*attempt)
             else:
                 raise RuntimeError(f"Edge Hindi TTS unavailable: {last_error}")
-        return f"Hindi TTS delivery (free Edge neural {selected_voice}; punchy fast-storytelling preset inspired by Bunty-style pacing; not the proprietary vidIQ Bunty voice)"
+        return f"Hindi TTS delivery (free Edge neural {selected_voice}; natural, slightly faster Hindi storytelling preset; not the proprietary vidIQ Bunty voice)"
     except Exception as exc:
         edge_error=str(exc)
         # Remove partial Edge output so all scenes use one consistent fallback voice.
