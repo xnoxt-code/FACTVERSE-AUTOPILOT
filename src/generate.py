@@ -205,10 +205,32 @@ def create_animated_overlay(fact,index,total,duration,path):
                 d.line((cx-245,cy+int(105*math.sin(angle)),cx+245,cy-int(105*math.sin(angle))),fill=(255,245,225,230),width=7)
         elif fact["id"]=="octopus-hearts":
             pulse=1+0.16*math.sin(2*math.pi*t)
-            for x,y in ((330,900),(540,790),(750,900)):
-                r=int(34*pulse)
-                d.ellipse((x-r,y-r,x+r,y+r),fill=(218,65,85,210),outline=(255,235,230,240),width=5)
-            d.line((330,980,540,860,750,980),fill=(100,195,230,230),width=10)
+            if index == 1:
+                for x,y in ((330,900),(540,790),(750,900)):
+                    r=int(34*pulse)
+                    d.ellipse((x-r,y-r,x+r,y+r),fill=(218,65,85,210),outline=(255,235,230,240),width=5)
+                d.line((330,980,540,860,750,980),fill=(100,195,230,230),width=10)
+            elif index == 2:
+                for j in range(8):
+                    a=2*math.pi*(j/8+t)
+                    x=cx+int(210*math.cos(a)); y=cy+int(135*math.sin(a))
+                    d.ellipse((x-18,y-18,x+18,y+18),fill=(100,195,230,220),outline=(255,255,255,235),width=3)
+                d.ellipse((cx-65,cy-65,cx+65,cy+65),fill=(177,112,145,230),outline=(255,235,230,240),width=6)
+            elif index == 3:
+                for j in range(3):
+                    x=340+j*200; y=820+int(22*math.sin(2*math.pi*t+j))
+                    d.ellipse((x-48,y-48,x+48,y+48),outline=(218,65,85,235),width=12)
+                    d.arc((x-75,y-75,x+75,y+75),int(360*t),int(360*t+220),fill=(255,235,230,230),width=7)
+            elif index == 4:
+                for j in range(8):
+                    a=2*math.pi*j/8
+                    x=cx+int(240*math.cos(a)); y=cy+int(150*math.sin(a))
+                    d.line((cx,cy,x,y),fill=(100,195,230,220),width=12)
+                    d.ellipse((x-15,y-15,x+15,y+15),fill=(218,65,85,230))
+            else:
+                r=95+int(18*math.sin(2*math.pi*t))
+                d.ellipse((cx-r,cy-r,cx+r,cy+r),outline=(218,65,85,240),width=14)
+                d.arc((cx-210,cy-125,cx+210,cy+125),int(360*t),int(360*t+260),fill=(100,195,230,235),width=12)
         elif fact["id"]=="wombat-cubes":
             lift=int(28*math.sin(2*math.pi*t))
             for x,y,size in ((340,910,95),(540,860,115),(740,920,80)):
