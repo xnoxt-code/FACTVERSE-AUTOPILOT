@@ -344,20 +344,20 @@ def create_ambient_music(duration, output):
 
 
 def create_scene_sfx(scene_durations, output):
-    """Generate subtle, original scene transition accents locally (no external SFX assets)."""
+    """Create original soft whoosh accents, varied per scene; no stock audio."""
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
     starts=[]; elapsed=0.0
-    for i,duration in enumerate(scene_durations):
+    for duration in scene_durations:
         starts.append(elapsed); elapsed+=duration
-    for i,start in enumerate(starts):
-        freq=[520,660,440,740,580][i%5]
-        cmd += ["-f","lavfi","-i",f"sine=frequency={freq}:sample_rate=44100:duration=0.42"]
+    for i,_ in enumerate(starts):
+        cmd += ["-f","lavfi","-i","anoisesrc=color=pink:amplitude=0.10:sample_rate=44100:duration=0.78"]
     labels=[]
+    cutoffs=[1800,2600,1400,3200,2100]
     for i,start in enumerate(starts):
         delay=int(start*1000)
-        labels.append(f"[{i}:a]volume=0.035,afade=t=in:st=0:d=0.04,afade=t=out:st=0.22:d=0.20,adelay={delay}|{delay}[s{i}]")
+        labels.append(f"[{i}:a]highpass=f=180,lowpass=f={cutoffs[i%len(cutoffs)]},volume=0.28,afade=t=in:st=0:d=0.16,afade=t=out:st=0.42:d=0.34,adelay={delay}|{delay}[s{i}]")
     mix="".join(f"[s{i}]" for i in range(len(starts)))
-    fc=";".join(labels)+f";{mix}amix=inputs={len(starts)}:duration=longest:normalize=0,alimiter=limit=0.8[out]"
+    fc=";".join(labels)+f";{mix}amix=inputs={len(starts)}:duration=longest:normalize=0,alimiter=limit=0.75[out]"
     cmd += ["-filter_complex",fc,"-map","[out]","-c:a","aac","-b:a","96k",str(output)]
     run(cmd)
 
@@ -476,7 +476,7 @@ def render(fact,audio,scene_durations):
     unique_visuals=len(visual_hashes)
     if unique_visuals < min(3,len(scene_files)):
         raise RuntimeError(f"Visual variety check failed: only {unique_visuals} distinct scene images.")
-    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"unique_scene_images":unique_visuals,"background_music":"original procedurally generated ambient bed mixed quietly under narration","visual_mode":"licensed Wikimedia Commons photographs where available; original vector illustrations fill missing scenes","quality_check":"PASS — audio/video streams, duration, resolution, distinct scene images and available photo attributions verified"}
+    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"unique_scene_images":unique_visuals,"animated_cartoon_scenes":len(animated_files),"moving_fact_diagrams":len(animated_files),"visual_queries":queries,"voiceover":"Neural Hindi voice attempted first; Google gTTS fallback if unavailable","sound_effects":"original per-scene filtered whoosh accents; listen-check still required","background_music":"original procedurally generated ambient bed mixed quietly under narration","visual_mode":"licensed Wikimedia Commons photographs where available; original vector illustrations fill missing scenes","quality_check":"PASS — streams, sync, resolution, scene image uniqueness, animated overlay files and photo attributions verified"}
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--mock-audio",action="store_true",help="Local render test only; uses synthetic audio, not Hindi TTS."); args=parser.parse_args()
     OUT.mkdir(exist_ok=True); facts=json.loads((ROOT/"data/facts.json").read_text(encoding="utf-8")); validate_facts(facts)
