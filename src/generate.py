@@ -123,125 +123,12 @@ def make_scene(fact,text,index,total,path,photo=None):
     for line in lines:
         d.text((90,y),line,font=font,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,220)); y+=54
     im.save(path,quality=96)
-def create_bunty_voice_segments(scenes, directory, api_key):
-    """Generate one Hindi audio segment per scene through the official vidIQ MCP server."""
-    endpoint = "https://mcp.vidiq.com/mcp"
-    request_id = 1
-
-    def call(tool_name, arguments):
-        nonlocal request_id
-        body = json.dumps({
-            "jsonrpc": "2.0", "id": request_id, "method": "tools/call",
-            "params": {"name": tool_name, "arguments": arguments}
-        }).encode("utf-8")
-        request_id += 1
-        req = urllib.request.Request(
-            endpoint, data=body, method="POST",
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-                "Accept": "application/json, text/event-stream"
-            }
-        )
-        with urllib.request.urlopen(req, timeout=45) as response:
-            raw = response.read().decode("utf-8", errors="replace")
-        payloads = []
-        for line in raw.splitlines():
-            if line.startswith("data:"):
-                try:
-                    payloads.append(json.loads(line[5:].strip()))
-                except json.JSONDecodeError:
-                    continue
-        if not payloads:
-            try:
-                payloads = [json.loads(raw)]
-            except json.JSONDecodeError as exc:
-                raise RuntimeError("vidIQ MCP returned an unreadable response.") from exc
-        payload = payloads[-1]
-        if payload.get("error"):
-            raise RuntimeError(f"vidIQ MCP error: {payload['error']}")
-        result = payload.get("result", payload)
-        if result.get("isError"):
-            detail = " ".join(x.get("text", "") for x in result.get("content", []))
-            raise RuntimeError(f"vidIQ voice tool rejected the request: {detail[:500]}")
-        structured = result.get("structuredContent")
-        if isinstance(structured, dict):
-            return structured
-        for item in result.get("content", []):
-            raw_text = item.get("text", "")
-            if raw_text:
-                try:
-                    parsed = json.loads(raw_text)
-                    if isinstance(parsed, dict):
-                        return parsed
-                except json.JSONDecodeError:
-                    pass
-        return result
-
-    started = call("vidiq_voiceover_generate", {
-        "scriptLines": scenes,
-        "voiceId": "FZkK3TvQ0pjyDmT8fzIW",
-        "output": "url_only"
-    })
-    status = started.get("status")
-    if status == "quoted":
-        raise RuntimeError("vidIQ returned a quote instead of starting Bunty voice generation.")
-    job_id = started.get("mcpJobId")
-    result = started.get("result")
-    if not result and job_id:
-        for _ in range(80):
-            time.sleep(3)
-            polled = call("vidiq_job_poll", {"mcpJobId": job_id})
-            if polled.get("status") == "completed":
-                result = polled.get("result")
-                break
-            if polled.get("status") in ("failed", "expired", "refunded"):
-                raise RuntimeError(f"vidIQ Bunty voice job ended with status {polled.get('status')}.")
-        if not result:
-            raise RuntimeError("Timed out waiting for vidIQ Bunty voice generation.")
-    if not isinstance(result, dict):
-        raise RuntimeError("vidIQ Bunty voice response did not include an audio result.")
-    lines = result.get("lines") or []
-    if len(lines) != len(scenes):
-        raise RuntimeError("vidIQ did not return one Bunty audio segment per scene.")
-    directory.mkdir(parents=True, exist_ok=True)
-    paths = []
-    for index, item in enumerate(lines, 1):
-        audio_url = item.get("audioUrl")
-        if not isinstance(audio_url, str) or not audio_url.startswith("https://"):
-            raise RuntimeError(f"vidIQ Bunty segment {index} has no valid HTTPS audio URL.")
-        req = urllib.request.Request(audio_url, headers={"User-Agent": "FACTVERSE-AUTOPILOT/1.0"})
-        with urllib.request.urlopen(req, timeout=45) as response:
-            audio_bytes = response.read()
-        path = directory / f"voice_scene_{index:02d}.mp3"
-        path.write_bytes(audio_bytes)
-        if path.stat().st_size < 1000:
-            raise RuntimeError(f"vidIQ Bunty segment {index} is empty or incomplete.")
-        paths.append(path)
-    return paths
-
-
 async def create_voice_segments(scenes,directory):
-    """Use Edge Hindi neural TTS first, then a dependable Hindi gTTS fallback.
-
-    Neither service is vidIQ's proprietary Bunty voice or a voice clone.
-    """
+    """Free Hindi TTS chain: Edge neural, Google gTTS, then offline eSpeak-NG."""
     import os
     from gtts import gTTS
 
     directory.mkdir(parents=True,exist_ok=True)
-    vidiq_key=os.environ.get("VIDIQ_API_KEY","").strip()
-    if vidiq_key:
-        try:
-            bunty_paths=create_bunty_voice_segments(scenes,directory,vidiq_key)
-            for path in bunty_paths:
-                if not path.exists() or path.stat().st_size < 1000:
-                    raise RuntimeError("Bunty audio segment failed local validation.")
-            return "Hindi TTS delivery (vidIQ Bunty; official MCP; punchy Hindi creator voice)"
-        except Exception as exc:
-            print(f"vidIQ Bunty voice unavailable; using configured Hindi TTS fallback: {exc}")
-            for path in directory.glob("voice_scene_*.mp3"):
-                path.unlink(missing_ok=True)
     selected_voice=os.environ.get("FACTVERSE_TTS_VOICE","hi-IN-MadhurNeural")
     rate=os.environ.get("FACTVERSE_TTS_RATE","+8%")
     pitch=os.environ.get("FACTVERSE_TTS_PITCH","+2Hz")
