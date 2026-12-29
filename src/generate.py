@@ -395,13 +395,20 @@ async def create_voice_segments(scenes,directory):
     provider="Microsoft Edge Neural Hindi (hi-IN-MadhurNeural)"
     for text,path in zip(scenes,paths):
         edge_ok=False
-        try:
-            communicate=edge_tts.Communicate(text=text,voice="hi-IN-MadhurNeural",rate="+7%",volume="+0%")
-            await communicate.save(str(path))
-            edge_ok=path.exists() and path.stat().st_size>1000
-        except Exception:
-            path.unlink(missing_ok=True)
+        last_edge_error=None
+        for edge_attempt in range(1,3):
+            try:
+                communicate=edge_tts.Communicate(text=text,voice="hi-IN-MadhurNeural",rate="+12%",volume="+0%")
+                await communicate.save(str(path))
+                edge_ok=path.exists() and path.stat().st_size>1000
+                if edge_ok: break
+                last_edge_error=RuntimeError("Edge TTS returned an empty audio segment.")
+            except Exception as exc:
+                last_edge_error=exc
+                path.unlink(missing_ok=True)
+            if edge_attempt<2: await asyncio.sleep(2*edge_attempt)
         if not edge_ok:
+            print(f"Edge neural Hindi TTS unavailable for this scene; using Google fallback: {last_edge_error}")
             provider="Google gTTS Hindi fallback (free; less expressive)"
             last_error=None
             for attempt in range(1,4):
@@ -541,7 +548,7 @@ def render(fact,audio,scene_durations):
         pieces.extend([base,anim])
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
     # Burn phrase-timed Hindi subtitles into the final video.
-    fc += ";[vbase]subtitles=output/captions.srt:force_style='FontName=Noto Sans Devanagari,FontSize=8,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H99030A14,Outline=1,Shadow=0,Alignment=2,MarginV=260'[vfinal]"
+    fc += ";[vbase]subtitles=output/captions.srt:force_style='FontName=Noto Sans Devanagari,FontSize=8,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=3,BackColour=&H99030A14,Outline=1,Shadow=0,Alignment=2,MarginV=30'[vfinal]"
     output=OUT/"FACTVERSE_SHORT.mp4"
     music=OUT/"ambient_music.m4a"
     sfx=OUT/"scene_sfx.m4a"
@@ -584,7 +591,7 @@ def render(fact,audio,scene_durations):
         raise RuntimeError("Animation check failed: a scene overlay contains fewer than two frames.")
     if photo_count < 2:
         raise RuntimeError(f"Real-photo quality gate failed: only {photo_count}/{len(scene_files)} relevant reusable photographs were found.")
-    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"unique_scene_images":unique_visuals,"unique_animated_overlays":unique_animations,"animation_frame_counts":animation_frames,"animated_cartoon_scenes":len(animated_files),"moving_fact_diagrams":len(animated_files),"visual_queries":queries,"voiceover":"Microsoft Edge neural Hindi attempted; Google gTTS fallback if unavailable","sound_effects":"original per-scene filtered whoosh accents; peak-limited; listening check remains a manual perceptual check","background_music":"original low-level harmonic synth pad mixed beneath narration","visual_mode":"licensed Wikimedia Commons photographs plus original vector illustrations where needed","quality_check":"PASS — streams, sync, resolution, distinct scene images, distinct multi-frame animations, minimum real-photo coverage and attribution metadata verified"}
+    return {"topic":fact["topic"],"audio_seconds":round(duration,2),"video_seconds":round(vd,2),"video_bytes":output.stat().st_size,"resolution":"1080x1920","source":fact["source"],"photo_scenes":photo_count,"illustrated_scenes":illustrated_count,"total_scenes":len(scene_files),"unique_scene_images":unique_visuals,"unique_animated_overlays":unique_animations,"animation_frame_counts":animation_frames,"animated_cartoon_scenes":len(animated_files),"moving_fact_diagrams":len(animated_files),"visual_queries":queries,"subtitle_timing":"scene audio duration aligned; phrase timing estimated by word count, not forced alignment","voiceover":"Microsoft Edge neural Hindi attempted; Google gTTS fallback if unavailable","sound_effects":"original per-scene filtered whoosh accents; peak-limited; listening check remains a manual perceptual check","background_music":"original low-level harmonic synth pad mixed beneath narration","visual_mode":"licensed Wikimedia Commons photographs plus original vector illustrations where needed","quality_check":"PASS — streams, sync, resolution, distinct scene images, distinct multi-frame animations, minimum real-photo coverage and attribution metadata verified"}
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--mock-audio",action="store_true",help="Local render test only; uses synthetic audio, not Hindi TTS."); args=parser.parse_args()
     OUT.mkdir(exist_ok=True); facts=json.loads((ROOT/"data/facts.json").read_text(encoding="utf-8")); validate_facts(facts)
@@ -594,7 +601,7 @@ def main():
     fact=facts[idx]; scenes=fact["scenes"]; (OUT/"script.txt").write_text(" ".join(scenes),encoding="utf-8")
     hook=fact.get("hook",fact["topic"]).strip()
     tags=["Hindi facts","amazing facts","mystery facts","science facts","unknown facts","FACTVERSE","shorts"]
-    metadata={"title":hook[:78].rstrip()+" | FACTVERSE #shorts","description":hook+"\\n\\n"+fact["topic"]+"\\n\\nIs short mein janiye ek hairaan karne wala fact, simple Hindi explanation ke saath.\\n\\nSource: "+fact["source_name"]+" — "+fact["source"]+"\\n\\nFACTVERSE — Duniya Ke Ansune Raaz","hashtags":["#HindiFacts","#AmazingFacts","#Mystery","#ScienceFacts","#Shorts"],"tags":tags,"source":fact["source"],"review_required":True}
+    metadata={"title":hook[:78].rstrip()+" | FACTVERSE #shorts","description":hook+"\n\n"+fact["topic"]+"\n\nIs short mein janiye ek hairaan karne wala fact, simple Hindi explanation ke saath.\n\nSource: "+fact["source_name"]+" — "+fact["source"]+"\n\nFACTVERSE — Duniya Ke Ansune Raaz","hashtags":["#HindiFacts","#AmazingFacts","#Mystery","#ScienceFacts","#Shorts"],"tags":tags,"source":fact["source"],"review_required":True}
     (OUT/"metadata.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding="utf-8")
     segment_dir=OUT/"voice_segments"; paths=[segment_dir/f"voice_scene_{i:02d}.mp3" for i in range(1,len(scenes)+1)]
     if args.mock_audio:
