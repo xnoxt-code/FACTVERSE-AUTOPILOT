@@ -156,14 +156,30 @@ def make_scene(fact,text,index,total,path,photo=None):
     od.rectangle((0,1500,W,H),fill=(0,0,0,145))
     im=Image.alpha_composite(im.convert("RGBA"),overlay).convert("RGB")
     d=ImageDraw.Draw(im,"RGBA")
-    d.text((55,62),"FACTVERSE",font=get_latin_font(30,True),fill=(255,255,255,245),stroke_width=2,stroke_fill=(0,0,0,180))
-    d.text((55,111),fact["category"],font=get_latin_font(19,True),fill=(238,198,128,245),stroke_width=1,stroke_fill=(0,0,0,180))
-    d.text((W-190,70),f"{index:02d}/{total:02d}",font=get_latin_font(22,True),fill=(255,255,255,230),stroke_width=1,stroke_fill=(0,0,0,180))
-    # Subtitle-safe area, no large text card obscuring the photograph.
-    d.rounded_rectangle((44,1530,1036,1775),radius=20,fill=(0,0,0,105),outline=(255,255,255,45),width=1)
-    font=get_font(37,True); lines=wrap(d,text,font,900); y=1650-len(lines)*54//2
-    for line in lines:
-        d.text((90,y),line,font=font,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,220)); y+=54
+    # Pro explainer layout: strong editorial hook, compact category badge and scene progress.
+    d.rounded_rectangle((48,42,1032,142),radius=30,fill=(5,12,27,220),outline=(235,185,92,190),width=3)
+    d.text((82,68),"FACTVERSE",font=get_latin_font(30,True),fill=(255,255,255,255))
+    d.text((W-330,76),fact["category"],font=get_latin_font(18,True),fill=(238,198,128,255))
+    # Each scene gets its own short headline derived from its narration, not a repeated title card.
+    headline=re.split(r"[।!?]",str(text).strip())[0].strip()
+    headline_words=headline.split()
+    while headline_words and d.textbbox((0,0)," ".join(headline_words),font=get_font(49,True))[2] > 930:
+        headline_words.pop()
+    headline=" ".join(headline_words) or fact["topic"]
+    d.rounded_rectangle((48,205,1032,515),radius=34,fill=(4,10,23,185),outline=(255,255,255,48),width=2)
+    d.text((82,235),"THE BIG QUESTION" if index==1 else f"FACT {index:02d}",font=get_latin_font(22,True),fill=(245,190,83,255))
+    head_font=get_font(49,True); head_lines=wrap(d,headline,head_font,900); yy=290
+    for line in head_lines[:3]:
+        d.text((82,yy),line,font=head_font,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,180)); yy+=66
+    d.rounded_rectangle((48,1510,1032,1805),radius=30,fill=(3,8,18,220),outline=(245,190,83,170),width=3)
+    d.text((82,1540),"DUNIYA KE ANSUNE RAAZ",font=get_latin_font(19,True),fill=(245,190,83,255))
+    font=get_font(34,True); lines=wrap(d,text,font,900); y=1610
+    for line in lines[:3]:
+        d.text((82,y),line,font=font,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,220)); y+=52
+    # Animated-render progress indicator, kept clear of platform UI edges.
+    d.rounded_rectangle((48,1850,1032,1864),radius=7,fill=(255,255,255,45))
+    progress_x=48+int(984*index/max(1,total))
+    d.rounded_rectangle((48,1850,progress_x,1864),radius=7,fill=(245,190,83,255))
     im.save(path,quality=96)
 async def create_voice_segments(scenes,directory):
     """Use the already-verified free Hindi Google TTS path; avoid Edge's recurring 403."""
