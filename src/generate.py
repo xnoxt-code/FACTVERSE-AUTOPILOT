@@ -323,7 +323,15 @@ def main():
     else: voice=asyncio.run(create_voice_segments(scenes,segment_dir))
     if not args.mock_audio and not voice.startswith(("Hindi TTS (","Hindi TTS delivery","Hindi TTS fallback","Hindi TTS emergency fallback")):
         raise RuntimeError("Voice quality gate failed: a real Hindi TTS provider is required.")
-    durations=[probe_duration(p)/1.08 for p in paths]; audio=OUT/"voice.mp3"; combine_audio_segments(paths,audio); duration=probe_duration(audio)
+    # Build scene timings from the measured mastered MP3, not a hard-coded speed ratio.
+    raw_segment_durations=[probe_duration(p) for p in paths]
+    audio=OUT/"voice.mp3"
+    combine_audio_segments(paths,audio)
+    duration=probe_duration(audio)
+    raw_total=sum(raw_segment_durations)
+    if raw_total<=0: raise RuntimeError("Voice timing quality gate failed: source segments have no duration.")
+    durations=[duration*(part/raw_total) for part in raw_segment_durations]
+    durations[-1]=max(0.01,duration-sum(durations[:-1]))
     if not 25<=duration<=75: raise RuntimeError(f"Voiceover duration {duration:.1f}s is outside accepted 25–75s range.")
     report=render(fact,audio,durations); report["voice_mode"]=voice
     credits_path=OUT/"assets"/"ATTRIBUTION.json"
