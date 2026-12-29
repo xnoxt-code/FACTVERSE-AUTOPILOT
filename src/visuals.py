@@ -33,6 +33,14 @@ def candidate_is_relevant(query, title, meta):
     if subject == "venus":
         if not any(term in searchable for term in ("planet","spacecraft","space","astronomy","nasa","radar","surface","cloud","transit","solar system","orbit","akatsuki","jaxa","pioneer","map","atmosphere")):
             return False
+    if subject == "octopus":
+        if any(term in searchable for term in ("blanket","crochet","knit","textile","plush","stuffed toy","agave","succulent","plant","flower","anemone","coral")):
+            return False
+        if not any(term in searchable for term in ("octopus","cephalopod","sucker","suckers","tentacle","tentacles","mantle","octopus eye","octopus arm")):
+            return False
+    if any(term in q for term in ("underwater","ocean","swimming","reef")):
+        if not any(term in searchable for term in ("underwater","ocean","reef","sea","marine","water","swimming","aquarium")):
+            return False
     # Reject superficially matching images (warning signs, unrelated people/exhibits)
     # when the scene requires a more specific visual context.
     if "forest" in q:
