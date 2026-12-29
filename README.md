@@ -6,7 +6,7 @@
 
 - Daily scheduled render target: **20:00 India Standard Time** (14:30 UTC). GitHub can delay scheduled starts.
 - Manual run is available from **GitHub → Actions → FACTVERSE Daily Mystery Short → Run workflow**.
-- Hindi narration uses a no-credit TTS chain: a faster, slightly brighter Edge neural Hindi preset for punchy short-form storytelling first, Google gTTS second, then offline eSpeak-NG. This is a free Bunty-inspired pacing preset, not the proprietary vidIQ Bunty voice or an exact clone. The actual provider is recorded in `output/quality_report.json`. No vidIQ account, API key or voice credits are required.
+- Hindi narration currently uses free Google gTTS Hindi, with audio mastered at 1.08× speed. It is not the proprietary vidIQ Bunty voice and is not an exact clone. The actual provider is recorded in `output/quality_report.json`. No vidIQ account, API key or voice credits are required.
 - Each scene uses a reusable Wikimedia Commons photo when a suitable licensed image is found; otherwise an original vector illustration is generated. Image credits are written to `output/assets/ATTRIBUTION.json`.
 - Renders a **1080×1920 MP4** with scene transitions, Hindi captions, normalized voice audio, an original procedurally generated quiet ambient music bed, thumbnail, script and upload metadata.
 - Checks that the MP4 contains audio and video, has the expected resolution, has matching audio/video duration, and that required production files exist.
@@ -22,14 +22,19 @@
 
 Artifacts are retained for **14 days**, so download them before they expire.
 
+## Final operating mode
+
+- The workflow creates a review-ready artifact only. It has no YouTube publishing step, no YouTube OAuth connection and no automatic upload path.
+- Publishing is a separate manual action performed by the channel owner after reviewing the MP4, title, description and source.
+- A successful GitHub run verifies the generated package for that run; it cannot guarantee future scheduled runs or the availability of external services.
+
 ## Important limitations — read before publishing
 
 - **No YouTube auto-upload:** intentionally removed at the user's request.
 - **No exact Bunty voice:** vidIQ Bunty is a credit-based proprietary voice and is not part of this free workflow. FACTVERSE uses free Hindi TTS providers instead; the sound is not identical to Bunty. No vidIQ API key or credits are used.
 - **No live fact discovery or independent fact-checking:** topics come from the curated `data/facts.json` library. Check the linked source and claims before publishing. The library currently contains a small starter set, not an endless research engine.
 - **Visuals are not guaranteed to be photographs:** vector illustrations fill gaps when no suitable licensed Commons photo is found. Review every scene.
-- **Captions use estimated phrase timing**, not word-level speech alignment.
-- **No dedicated sound-effect library or word-level speech alignment** is included; captions use estimated phrase timing. The ambient bed is original procedurally generated audio, not a licensed song.
+- **Captions use estimated phrase timing**, not word-level speech alignment. No dedicated sound-effect library is included; the ambient bed is original procedurally generated audio, not a licensed song.
 - GitHub's free Actions allowance, schedule delays, service availability and external TTS rate limits apply. This is not guaranteed unlimited or uninterrupted hosting.
 
 ## Repository layout
