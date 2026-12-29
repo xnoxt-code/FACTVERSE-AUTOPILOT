@@ -1,6 +1,6 @@
 import argparse, asyncio, json, math, random, subprocess, re, time, urllib.request, hashlib
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageEnhance, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageFont, ImageEnhance, ImageOps
 from src.visuals import fetch_commons_images
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -515,8 +515,10 @@ def make_srt(scenes,durations,path):
     path.write_text("\n".join(rows),encoding="utf-8",newline="\n")
 def make_thumbnail(fact,scene_file,path):
     thumb=Image.new("RGB",(1280,720),(5,8,17))
-    bg=Image.open(scene_file).convert("RGB").resize((1280,720)).filter(ImageFilter.GaussianBlur(9)); thumb.paste(bg,(0,0))
-    d=ImageDraw.Draw(thumb,"RGBA"); d.rectangle((0,0,1280,720),fill=(0,0,0,125))
+    bg=Image.open(scene_file).convert("RGB")
+    bg=ImageOps.fit(bg,(1280,720),method=Image.Resampling.LANCZOS,centering=(0.5,0.5)).filter(ImageFilter.GaussianBlur(1.5))
+    thumb.paste(bg,(0,0))
+    d=ImageDraw.Draw(thumb,"RGBA"); d.rectangle((0,0,1280,720),fill=(0,0,0,105))
     d.rounded_rectangle((55,45,650,110),radius=22,fill=(176,127,52,240))
     d.text((82,60),"FACTVERSE  /  "+fact["category"],font=get_latin_font(25,True),fill=(255,255,255,255))
     lines=wrap(d,fact.get("hook",fact["topic"]),get_font(58,True),1120); yy=325-len(lines)*76//2
@@ -582,7 +584,7 @@ def render(fact,audio,scene_durations):
     fc+=f";[{2*n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10[voicebed];[{2*n+1}:a]volume=0.80[amb];[{2*n+2}:a]volume=2.00[sfxbed];[voicebed][amb][sfxbed]amix=inputs=3:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[aout]"
     cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd)
-    make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
+    make_thumbnail(fact,scene_files[-1],OUT/"THUMBNAIL.jpg")
     probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","stream=codec_type,width,height,duration","-show_entries","format=duration","-of","json",str(output)],text=True))
     streams=probe.get("streams",[])
     video=next((x for x in streams if x.get("codec_type")=="video"),None)
