@@ -6,7 +6,7 @@
 
 - Daily scheduled render target: **20:00 India Standard Time** (14:30 UTC). GitHub can delay scheduled starts.
 - Manual run is available from **GitHub → Actions → FACTVERSE Daily Mystery Short → Run workflow**.
-- Hindi narration uses a no-credit TTS chain: Edge neural Hindi voice first, Google gTTS second, then offline eSpeak-NG. The actual provider is recorded in `output/quality_report.json`. No vidIQ account, API key or voice credits are required.
+- Hindi narration uses a no-credit TTS chain: a faster, slightly brighter Edge neural Hindi preset for punchy short-form storytelling first, Google gTTS second, then offline eSpeak-NG. This is a free Bunty-inspired pacing preset, not the proprietary vidIQ Bunty voice or an exact clone. The actual provider is recorded in `output/quality_report.json`. No vidIQ account, API key or voice credits are required.
 - Each scene uses a reusable Wikimedia Commons photo when a suitable licensed image is found; otherwise an original vector illustration is generated. Image credits are written to `output/assets/ATTRIBUTION.json`.
 - Renders a **1080×1920 MP4** with scene transitions, Hindi captions, normalized voice audio, an original procedurally generated quiet ambient music bed, thumbnail, script and upload metadata.
 - Checks that the MP4 contains audio and video, has the expected resolution, has matching audio/video duration, and that required production files exist.
