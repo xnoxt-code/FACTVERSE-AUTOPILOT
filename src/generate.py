@@ -163,8 +163,6 @@ def make_scene(fact,text,index,total,path,photo=None):
     # Each scene gets its own short headline derived from its narration, not a repeated title card.
     headline=re.split(r"[।!?]",str(text).strip())[0].strip()
     headline_words=headline.split()
-    while headline_words and d.textbbox((0,0)," ".join(headline_words),font=get_font(49,True))[2] > 930:
-        headline_words.pop()
     headline=" ".join(headline_words) or fact["topic"]
     d.rounded_rectangle((48,205,1032,515),radius=34,fill=(4,10,23,185),outline=(255,255,255,48),width=2)
     d.text((82,235),"THE BIG QUESTION" if index==1 else f"FACT {index:02d}",font=get_latin_font(22,True),fill=(245,190,83,255))
@@ -289,7 +287,7 @@ def render(fact,audio,scene_durations):
         cmd += ["-loop","1","-framerate","30","-t",f"{sd:.4f}","-i",str(p)]
     cmd += ["-i",str(audio)]
     n=len(scene_files)
-    pieces=[f"[{i}:v]scale=1080:1920,zoompan=z='min(zoom+0.0009,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.18,fade=t=out:st={max(0,scene_durations[i]-0.18):.4f}:d=0.18[v{i}]" for i in range(n)]
+    pieces=[f"[{i}:v]scale=1080:1920,zoompan=z='min(zoom+0.0012,1.14)':x='iw/2-(iw/zoom/2)+sin(on/38)*24':y='ih/2-(ih/zoom/2)+cos(on/46)*18':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.18,fade=t=out:st={max(0,scene_durations[i]-0.18):.4f}:d=0.18[v{i}]" for i in range(n)]
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
     # Captions are already burned into each scene PNG; avoid overlaying the SRT a second time.
     fc += ";[vbase]null[vfinal]"
