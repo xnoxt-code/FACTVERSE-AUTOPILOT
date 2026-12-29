@@ -19,10 +19,6 @@ def candidate_is_relevant(query, title, meta):
     description = meta.get("ImageDescription", {}).get("value", "")
     categories = meta.get("Categories", {}).get("value", "")
     object_name = meta.get("ObjectName", {}).get("value", "")
-    title_text = re.sub(r"[^a-z0-9]+", " ", title.lower())
-    object_text = re.sub(r"[^a-z0-9]+", " ", object_name.lower())
-    if any(term in title_text + " " + object_text for term in ("poem","painting","poster","warning sign","map","diagram","illustration","drawing","statue","sculpture","collage","blanket","crochet","knit","textile")):
-        return False
     searchable = re.sub(r"<[^>]+>", " ", " ".join((title, description, categories, object_name))).lower()
     searchable = re.sub(r"[^a-z0-9]+", " ", searchable)
     q = query.lower()
@@ -30,6 +26,9 @@ def candidate_is_relevant(query, title, meta):
     if not words:
         return False
     subject = words[0]
+    # Avoid non-photo lookalikes such as poems, paintings, posters, maps and toys.
+    if any(term in searchable for term in ("poem","painting","poster","warning sign"," road sign ","map of","diagram","illustration","drawing","statue","sculpture","collage","blanket","crochet","knit","textile","book page","artwork","print of")):
+        return False
     aliases = {"forest": ("forest", "woodland", "woods", "tree", "trees")}
     subject_terms = aliases.get(subject, (subject,))
     if not any(term in searchable for term in subject_terms):
@@ -42,20 +41,10 @@ def candidate_is_relevant(query, title, meta):
             return False
         if not any(term in searchable for term in ("octopus","cephalopod","sucker","suckers","tentacle","tentacles","mantle","octopus eye","octopus arm")):
             return False
-    if any(term in q for term in ("underwater","ocean","swimming","reef")):
-        if not any(term in searchable for term in ("underwater","ocean","reef","sea","marine","water","swimming","aquarium")):
+        if any(term in q for term in ("underwater","ocean","swimming","reef")) and not any(term in searchable for term in ("underwater","ocean","reef","sea","marine","water","swimming","aquarium")):
             return False
-    # Reject superficially matching images (warning signs, unrelated people/exhibits)
-    # when the scene requires a more specific visual context.
-    if "forest" in q:
-        if not any(term in searchable for term in ("forest", "woodland", "woods", "tree", "trees")):
-            return False
-    elif any(term in q for term in ("fossil", "teeth", "tooth")):
-        if not any(term in searchable for term in ("fossil", "tooth", "teeth", "paleontolog")):
-            return False
-    elif any(term in q for term in ("underwater", "ocean", "swimming")):
-        if not any(term in searchable for term in ("underwater", "ocean", "reef", "sea", "marine", "water", "swimming")):
-            return False
+    if subject == "forest" and not any(term in searchable for term in ("forest","woodland","woods","tree","trees")):
+        return False
     return True
 
 def fetch_commons_images(queries, outdir):
