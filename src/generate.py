@@ -124,95 +124,32 @@ def make_scene(fact,text,index,total,path,photo=None):
         d.text((90,y),line,font=font,fill=(255,255,255,255),stroke_width=2,stroke_fill=(0,0,0,220)); y+=54
     im.save(path,quality=96)
 async def create_voice_segments(scenes,directory):
-    """Free Hindi TTS chain: Edge neural, Google gTTS, then offline eSpeak-NG."""
-    import os
+    """Use the already-verified free Hindi Google TTS path; avoid Edge's recurring 403."""
     from gtts import gTTS
 
     directory.mkdir(parents=True,exist_ok=True)
-    selected_voice=os.environ.get("FACTVERSE_TTS_VOICE","hi-IN-MadhurNeural")
-    rate=os.environ.get("FACTVERSE_TTS_RATE","+20%")
-    pitch=os.environ.get("FACTVERSE_TTS_PITCH","+0Hz")
-    volume=os.environ.get("FACTVERSE_TTS_VOLUME","+0%")
-    if selected_voice != "hi-IN-MadhurNeural":
-        raise RuntimeError("Unsupported FACTVERSE_TTS_VOICE. Use hi-IN-MadhurNeural.")
-
     paths=[directory/f"voice_scene_{i:02d}.mp3" for i in range(1,len(scenes)+1)]
-    edge_error=None
-    try:
-        import edge_tts
-        for text,path in zip(scenes,paths):
-            last_error=None
-            for attempt in range(1,4):
-                try:
-                    await edge_tts.Communicate(text,selected_voice,rate=rate,pitch=pitch,volume=volume).save(str(path))
-                    if not path.exists() or path.stat().st_size < 1000:
-                        raise RuntimeError("Edge TTS returned an empty audio segment.")
-                    break
-                except Exception as exc:
-                    last_error=exc
-                    path.unlink(missing_ok=True)
-                    if attempt<3: await asyncio.sleep(2*attempt)
-            else:
-                raise RuntimeError(f"Edge Hindi TTS unavailable: {last_error}")
-        return f"Hindi TTS delivery (free Edge neural {selected_voice}; natural, slightly faster Hindi storytelling preset; not the proprietary vidIQ Bunty voice)"
-    except Exception as exc:
-        edge_error=str(exc)
-        # Remove partial Edge output so all scenes use one consistent fallback voice.
-        for path in paths: path.unlink(missing_ok=True)
-
-    google_error=None
-    try:
-        for text,path in zip(scenes,paths):
-            last_error=None
-            for attempt in range(1,4):
-                try:
-                    gTTS(text=text,lang="hi",slow=False).save(str(path))
-                    if not path.exists() or path.stat().st_size < 1000:
-                        raise RuntimeError("Google TTS returned an empty audio segment.")
-                    break
-                except Exception as exc:
-                    last_error=exc
-                    path.unlink(missing_ok=True)
-                    if attempt<3: await asyncio.sleep(2*attempt)
-            else:
-                raise RuntimeError(f"Google Hindi TTS unavailable: {last_error}")
-        return f"Hindi TTS fallback (free Google gTTS; standard Hindi voice; not Bunty; Edge error: {edge_error[:180]})"
-    except Exception as exc:
-        google_error=str(exc)
-        for path in paths: path.unlink(missing_ok=True)
-
-    # Last-resort offline voice: keeps the daily render from depending on
-    # either external TTS service being reachable. This is intentionally
-    # labelled as a basic synthetic voice, never as Bunty or neural TTS.
-    try:
-        for text,path in zip(scenes,paths):
-            wav=path.with_suffix(".wav")
-            subprocess.run(
-                ["espeak-ng","-v","hi","-s","160","-p","50","-a","170","-w",str(wav),text],
-                check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True
-            )
-            if not wav.exists() or wav.stat().st_size < 1000:
-                raise RuntimeError("eSpeak-NG produced an empty Hindi WAV segment.")
-            subprocess.run(
-                ["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(wav),
-                 "-codec:a","libmp3lame","-q:a","4",str(path)],
-                check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True
-            )
-            wav.unlink(missing_ok=True)
-            if not path.exists() or path.stat().st_size < 1000:
-                raise RuntimeError("eSpeak-NG MP3 conversion produced an empty segment.")
-        return f"Hindi TTS emergency fallback (offline eSpeak-NG hi; basic synthetic voice; not Bunty; Edge error: {edge_error[:100]}; Google error: {google_error[:100]})"
-    except Exception as exc:
-        raise RuntimeError(
-            f"All Hindi TTS providers failed. Edge: {edge_error}; Google gTTS: {google_error}; "
-            f"offline eSpeak-NG: {exc}"
-        ) from exc
-
+    for text,path in zip(scenes,paths):
+        last_error=None
+        for attempt in range(1,4):
+            try:
+                gTTS(text=text,lang="hi",slow=False).save(str(path))
+                if not path.exists() or path.stat().st_size < 1000:
+                    raise RuntimeError("Google TTS returned an empty audio segment.")
+                break
+            except Exception as exc:
+                last_error=exc
+                path.unlink(missing_ok=True)
+                if attempt<3: await asyncio.sleep(2*attempt)
+        else:
+            for partial in paths: partial.unlink(missing_ok=True)
+            raise RuntimeError(f"Google Hindi TTS unavailable after 3 attempts: {last_error}")
+    return "Hindi TTS (free Google gTTS Hindi; slightly faster 1.08x mastering; not the proprietary vidIQ Bunty voice)"
 def combine_audio_segments(paths,output):
     cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
     for path in paths: cmd += ["-i",str(path)]
     labels="".join(f"[{i}:a]" for i in range(len(paths)))
-    cmd += ["-filter_complex",f"{labels}concat=n={len(paths)}:v=0:a=1[aout]","-map","[aout]","-c:a","libmp3lame","-q:a","4",str(output)]
+    cmd += ["-filter_complex",f"{labels}concat=n={len(paths)}:v=0:a=1,atempo=1.08[aout]","-map","[aout]","-c:a","libmp3lame","-q:a","4",str(output)]
     run(cmd)
 
 def create_ambient_music(duration, output):
