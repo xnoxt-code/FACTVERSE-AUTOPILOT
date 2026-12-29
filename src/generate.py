@@ -198,7 +198,8 @@ def make_scene(fact,text,index,total,path,photo=None):
             else:
                 for x0 in (250,540,830): art.ellipse((x0-28,930,x0+28,986),outline=(235,210,160,170),width=5)
         art.rounded_rectangle((85,260,995,1020),radius=44,outline=(214,170,92,95),width=3)
-    draw_scene_overlay(im,fact,index,total)\n    # Keep most of the real photograph or original illustration visible; reserve only a slim lower subtitle band.
+    draw_scene_overlay(im,fact,index,total)
+    # Keep most of the real photograph or original illustration visible; reserve only a slim lower subtitle band.
     overlay=Image.new("RGBA",(W,H),(0,0,0,0)); od=ImageDraw.Draw(overlay)
     for y in range(H):
         alpha=int(4+75*(y/H)**2)
