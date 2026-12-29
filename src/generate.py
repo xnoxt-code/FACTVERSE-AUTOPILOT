@@ -179,10 +179,30 @@ def create_animated_overlay(fact,index,total,duration,path):
                 d.ellipse((cx-radius,cy-radius,cx+radius,cy+radius),outline=(*accent,235),width=12)
                 d.arc((cx-190,cy-90,cx+190,cy+90),int(360*t),int(360*t+220),fill=(245,220,170,240),width=10)
         elif fact["id"] == "venus-day":
-            d.arc((cx-260,cy-170,cx+260,cy+170),190,350,fill=(*accent,220),width=12)
-            a=math.pi*(1.05+0.9*t)
-            px=cx+int(250*math.cos(a)); py=cy+int(155*math.sin(a))
-            d.ellipse((px-22,py-22,px+22,py+22),fill=(255,225,160,245),outline=(255,255,255,240),width=4)
+            if index == 1:
+                d.ellipse((cx-150,cy-150,cx+150,cy+150),outline=(*accent,235),width=12)
+                a=2*math.pi*t
+                px=cx+int(245*math.cos(a)); py=cy+int(150*math.sin(a))
+                d.ellipse((px-20,py-20,px+20,py+20),fill=(255,225,160,245),outline=(255,255,255,240),width=4)
+            elif index == 2:
+                d.arc((cx-280,cy-170,cx+280,cy+170),190,350,fill=(*accent,220),width=12)
+                a=math.pi*(1.05+0.9*t)
+                px=cx+int(250*math.cos(a)); py=cy+int(155*math.sin(a))
+                d.ellipse((px-22,py-22,px+22,py+22),fill=(255,225,160,245),outline=(255,255,255,240),width=4)
+            elif index == 3:
+                for j in range(8):
+                    a=2*math.pi*(j/8+t)
+                    px=cx+int(220*math.cos(a)); py=cy+int(120*math.sin(a))
+                    d.ellipse((px-12,py-12,px+12,py+12),fill=(255,220,165,230))
+            elif index == 4:
+                d.rounded_rectangle((250,760,830,820),radius=25,fill=(70,145,215,190),outline=(245,245,235,230),width=4)
+                d.rounded_rectangle((250,870,830,930),radius=25,fill=(195,145,85,190),outline=(245,220,175,230),width=4)
+                marker=250+int(580*(0.5+0.4*math.sin(2*math.pi*t)))
+                d.line((marker,735,marker,955),fill=(255,255,255,245),width=9)
+            else:
+                angle=math.pi*(0.15+0.7*t)
+                d.ellipse((cx-250,cy-105,cx+250,cy+105),outline=(*accent,220),width=14)
+                d.line((cx-245,cy+int(105*math.sin(angle)),cx+245,cy-int(105*math.sin(angle))),fill=(255,245,225,230),width=7)
         elif fact["id"]=="octopus-hearts":
             pulse=1+0.16*math.sin(2*math.pi*t)
             for x,y in ((330,900),(540,790),(750,900)):
