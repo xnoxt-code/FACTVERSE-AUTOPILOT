@@ -15,6 +15,34 @@ def query_variants(query):
         variants.append(words[0])
     return list(dict.fromkeys(x for x in variants if x))
 
+def candidate_is_relevant(query, title, meta):
+    description = meta.get("ImageDescription", {}).get("value", "")
+    categories = meta.get("Categories", {}).get("value", "")
+    object_name = meta.get("ObjectName", {}).get("value", "")
+    searchable = re.sub(r"<[^>]+>", " ", " ".join((title, description, categories, object_name))).lower()
+    searchable = re.sub(r"[^a-z0-9]+", " ", searchable)
+    q = query.lower()
+    words = [w for w in re.findall(r"[a-z0-9]+", q) if len(w) > 2 and w not in STOP]
+    if not words:
+        return False
+    subject = words[0]
+    aliases = {"forest": ("forest", "woodland", "woods", "tree", "trees")}
+    subject_terms = aliases.get(subject, (subject,))
+    if not any(term in searchable for term in subject_terms):
+        return False
+    # Reject superficially matching images (warning signs, unrelated people/exhibits)
+    # when the scene requires a more specific visual context.
+    if "forest" in q:
+        if not any(term in searchable for term in ("forest", "woodland", "woods", "tree", "trees")):
+            return False
+    elif any(term in q for term in ("fossil", "teeth", "tooth")):
+        if not any(term in searchable for term in ("fossil", "tooth", "teeth", "paleontolog")):
+            return False
+    elif any(term in q for term in ("underwater", "ocean", "swimming")):
+        if not any(term in searchable for term in ("underwater", "ocean", "reef", "sea", "marine", "water", "swimming")):
+            return False
+    return True
+
 def fetch_commons_images(queries, outdir):
     """Find distinct, reusable Commons images using full scene queries and fallbacks."""
     outdir.mkdir(parents=True, exist_ok=True)
@@ -50,6 +78,8 @@ def fetch_commons_images(queries, outdir):
                     if not any(x in license_text for x in ("public domain","cc0","cc by","creativecommons.org/licenses/by/")):
                         continue
                     if info.get("mime","").lower() not in ("image/jpeg","image/png","image/webp"):
+                        continue
+                    if not candidate_is_relevant(query, title, meta):
                         continue
                     thumb=info.get("thumburl") or info.get("url")
                     if thumb and title not in seen_titles:
