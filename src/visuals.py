@@ -9,14 +9,10 @@ STOP = {"the","and","for","with","from","into","near","over","under","in","on","
 
 def query_variants(query):
     words=[w for w in re.findall(r"[A-Za-z0-9]+", query) if len(w)>2 and w.lower() not in STOP]
+    # Try the scene-specific phrase, then its main subject; avoid excessive API calls.
     variants=[query.strip()]
-    if len(words)>=4:
-        variants += [" ".join(words[:3]), " ".join(words[-3:])]
-    if len(words)>=2:
-        variants += [" ".join(words[:2])]
-    # The main subject fallback is essential: long scene phrases often return no Commons hits.
     if words:
-        variants += [words[0]]
+        variants.append(words[0])
     return list(dict.fromkeys(x for x in variants if x))
 
 def fetch_commons_images(queries, outdir):
@@ -30,15 +26,15 @@ def fetch_commons_images(queries, outdir):
             url=API+"?"+urllib.parse.urlencode(params)
             try:
                 payload=None
-                for attempt in range(4):
+                for attempt in range(2):
                     try:
                         req=urllib.request.Request(url,headers={"User-Agent":USER_AGENT})
-                        with urllib.request.urlopen(req,timeout=12) as response:
+                        with urllib.request.urlopen(req,timeout=8) as response:
                             payload=json.loads(response.read().decode("utf-8"))
                         break
                     except urllib.error.HTTPError as exc:
-                        if exc.code != 429 or attempt == 3: raise
-                        time.sleep(4*(attempt+1))
+                        if exc.code != 429 or attempt == 1: raise
+                        time.sleep(2*(attempt+1))
                 pages=payload.get("query",{}).get("pages",{})
                 candidates=[]
                 for page in pages.values():
@@ -64,7 +60,7 @@ def fetch_commons_images(queries, outdir):
                     break
             except Exception as exc:
                 print(f"Visual lookup failed for {search_term!r}: {exc}")
-            time.sleep(0.25)
+            time.sleep(0.15)
         if not chosen:
             print(f"No reusable Commons photo found for scene {index}: {query!r}; using original illustration.")
             results.append(None)
