@@ -273,10 +273,10 @@ def render(fact,audio,scene_durations):
         cmd += ["-loop","1","-framerate","30","-t",f"{sd:.4f}","-i",str(p)]
     cmd += ["-i",str(audio)]
     n=len(scene_files)
-    pieces=[f"[{i}:v]scale=1200:2134,crop=1080:1920,zoompan=z='min(zoom+0.0009,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.18,fade=t=out:st={max(0,scene_durations[i]-0.18):.4f}:d=0.18[v{i}]" for i in range(n)]
+    pieces=[f"[{i}:v]scale=1080:1920,zoompan=z='min(zoom+0.0009,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,trim=duration={scene_durations[i]:.4f},setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.18,fade=t=out:st={max(0,scene_durations[i]-0.18):.4f}:d=0.18[v{i}]" for i in range(n)]
     fc=";".join(pieces)+";"+"".join(f"[v{i}]" for i in range(n))+f"concat=n={n}:v=1:a=0[vbase]"
-    subtitle_path=(OUT/"captions.srt").as_posix()
-    fc += ";[vbase]subtitles='"+subtitle_path+"':force_style='FontName=Noto Sans Devanagari,FontSize=17,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=250'[vfinal]"
+    # Captions are already burned into each scene PNG; avoid overlaying the SRT a second time.
+    fc += ";[vbase]null[vfinal]"
     output=OUT/"FACTVERSE_SHORT.mp4"
     music=OUT/"ambient_music.m4a"
     create_ambient_music(duration,music)
@@ -285,14 +285,16 @@ def render(fact,audio,scene_durations):
     cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd)
     make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
-    probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","stream=codec_type,width,height","-show_entries","format=duration","-of","json",str(output)],text=True))
+    probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","stream=codec_type,width,height,duration","-show_entries","format=duration","-of","json",str(output)],text=True))
     streams=probe.get("streams",[])
     video=next((x for x in streams if x.get("codec_type")=="video"),None)
     sound=next((x for x in streams if x.get("codec_type")=="audio"),None)
     vd=float(probe["format"]["duration"])
-    if not video or not sound: raise RuntimeError("Quality check failed: MP4 must contain video and audio streams.")
+    ad=float(sound.get("duration",0)) if sound else 0.0
+    if not video or not sound: raise RuntimeError("Quality check failed: MP4 must contain audio and video streams.")
     if (video.get("width"),video.get("height"))!=(1080,1920): raise RuntimeError("Quality check failed: expected 1080x1920 video.")
-    if abs(vd-duration)>1.0: raise RuntimeError(f"Quality check failed: audio/video duration mismatch ({duration:.2f}s vs {vd:.2f}s).")
+    if ad<=0 or abs(vd-ad)>0.50: raise RuntimeError(f"Quality check failed: encoded audio/video stream mismatch ({ad:.2f}s audio vs {vd:.2f}s video).")
+    if abs(vd-duration)>0.75: raise RuntimeError(f"Quality check failed: rendered video duration differs from mastered narration ({duration:.2f}s target vs {vd:.2f}s video).")
     if output.stat().st_size<250000: raise RuntimeError("Quality check failed: MP4 file is unexpectedly small.")
     if not credits_path.exists(): raise RuntimeError("Quality check failed: real-photo attribution file is missing.")
     credits=json.loads(credits_path.read_text(encoding="utf-8"))
@@ -321,7 +323,7 @@ def main():
     else: voice=asyncio.run(create_voice_segments(scenes,segment_dir))
     if not args.mock_audio and not voice.startswith(("Hindi TTS (","Hindi TTS delivery","Hindi TTS fallback","Hindi TTS emergency fallback")):
         raise RuntimeError("Voice quality gate failed: a real Hindi TTS provider is required.")
-    durations=[probe_duration(p) for p in paths]; audio=OUT/"voice.mp3"; combine_audio_segments(paths,audio); duration=probe_duration(audio)
+    durations=[probe_duration(p)/1.08 for p in paths]; audio=OUT/"voice.mp3"; combine_audio_segments(paths,audio); duration=probe_duration(audio)
     if not 25<=duration<=75: raise RuntimeError(f"Voiceover duration {duration:.1f}s is outside accepted 25–75s range.")
     report=render(fact,audio,durations); report["voice_mode"]=voice
     credits_path=OUT/"assets"/"ATTRIBUTION.json"
