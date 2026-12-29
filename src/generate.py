@@ -92,6 +92,59 @@ def draw_subject(draw, fact_id, center=(800,520)):
         draw.ellipse((x-205,y-15,x-185,y+5),fill=(255,245,225,255))
     else: draw.ellipse((x-140,y-140,x+140,y+140),outline=gold,width=6)
 
+
+def draw_scene_overlay(im,fact,index,total):
+    """Add fact-specific editorial diagrams on top of photos or illustrations."""
+    d=ImageDraw.Draw(im,"RGBA")
+    gold=(246,190,83,235); white=(245,245,238,225); blue=(90,180,235,225)
+    # Compact scene-specific visual callout, deliberately changes meaning per scene.
+    if fact["id"]=="venus-day":
+        if index in (1,2):
+            d.arc((170,620,910,1360),195,345,fill=gold,width=12)
+            d.ellipse((500,890,580,970),fill=(205,135,75,235),outline=white,width=4)
+        elif index in (3,4):
+            d.rounded_rectangle((135,900,945,1210),radius=28,fill=(4,12,25,205),outline=gold,width=4)
+            d.text((190,950),"243 EARTH DAYS",font=get_latin_font(44,True),fill=white)
+            d.text((190,1070),"225 EARTH DAYS",font=get_latin_font(44,True),fill=gold)
+        else:
+            d.arc((210,560,870,1220),30,300,fill=blue,width=18)
+    elif fact["id"]=="octopus-hearts":
+        if index in (1,2,3):
+            for x,y in ((330,890),(540,760),(750,890)):
+                d.polygon([(x,y+30),(x-55,y-20),(x-55,y-55),(x-25,y-70),(x,y-45),(x+25,y-70),(x+55,y-55),(x+55,y-20)],fill=(218,65,85,235),outline=white)
+            d.line((385,900,485,825,595,825,695,900),fill=blue,width=9)
+        else:
+            d.rounded_rectangle((150,900,930,1120),radius=32,fill=(3,12,25,210),outline=blue,width=4)
+            d.text((230,965),"3 HEARTS  •  8 ARMS",font=get_latin_font(38,True),fill=white)
+    elif fact["id"]=="wombat-cubes":
+        if index in (1,2,5):
+            for x,y,s in ((330,920,95),(540,850,120),(750,930,80)):
+                d.polygon([(x,y),(x+s,y-35),(x+s,y+s-35),(x,y+s)],fill=(192,145,91,220),outline=white)
+                d.polygon([(x,y),(x+35,y-35),(x+s+35,y-35),(x+s,y)],fill=(225,180,115,235),outline=white)
+        else:
+            d.rounded_rectangle((140,900,940,1180),radius=28,fill=(4,12,25,210),outline=gold,width=4)
+            d.text((210,950),"DIGESTION → CUBE SHAPE",font=get_latin_font(32,True),fill=white)
+    elif fact["id"]=="sharks-older-trees":
+        if index in (1,2,3):
+            d.line((140,1060,940,1060),fill=white,width=8)
+            for x,label,col in ((260,"SHARKS",blue),(780,"TREES",gold)):
+                d.ellipse((x-42,1018,x+42,1102),fill=col,outline=white,width=3)
+                d.text((x-95,1140),label,font=get_latin_font(30,True),fill=white)
+        else:
+            d.rounded_rectangle((145,900,935,1150),radius=28,fill=(3,12,25,210),outline=blue,width=4)
+            d.text((220,970),"400+ MILLION YEARS",font=get_latin_font(38,True),fill=white)
+    elif fact["id"]=="saturn-density":
+        if index in (1,2,3):
+            d.ellipse((245,900,425,1080),fill=(80,150,220,190),outline=white,width=5)
+            d.ellipse((655,900,835,1080),fill=(205,155,95,210),outline=gold,width=5)
+            d.text((260,1110),"WATER",font=get_latin_font(24,True),fill=white)
+            d.text((675,1110),"SATURN",font=get_latin_font(24,True),fill=gold)
+        else:
+            d.arc((170,650,910,1390),195,345,fill=gold,width=15)
+    # Every scene gets a small, legible scene marker.
+    d.rounded_rectangle((850,1430,1010,1495),radius=18,fill=(3,9,20,210),outline=gold,width=2)
+    d.text((878,1447),f"SCENE {index}/{total}",font=get_latin_font(19,True),fill=white)
+
 def make_scene(fact,text,index,total,path,photo=None):
     if photo and Path(photo).exists():
         raw=Image.open(photo).convert("RGB")
@@ -147,7 +200,7 @@ def make_scene(fact,text,index,total,path,photo=None):
             else:
                 for x0 in (250,540,830): art.ellipse((x0-28,930,x0+28,986),outline=(235,210,160,170),width=5)
         art.rounded_rectangle((85,260,995,1020),radius=44,outline=(214,170,92,95),width=3)
-    # Keep most of the real photograph or original illustration visible; reserve only a slim lower subtitle band.
+    draw_scene_overlay(im,fact,index,total)\n    # Keep most of the real photograph or original illustration visible; reserve only a slim lower subtitle band.
     overlay=Image.new("RGBA",(W,H),(0,0,0,0)); od=ImageDraw.Draw(overlay)
     for y in range(H):
         alpha=int(4+75*(y/H)**2)
@@ -216,6 +269,25 @@ def create_ambient_music(duration, output):
         "-af","lowpass=f=420,highpass=f=65,volume=0.22,afade=t=in:st=0:d=2,afade=t=out:st="+f"{max(0,duration-3):.3f}"+":d=3",
         "-ac","2","-c:a","aac","-b:a","96k",str(output)
     ])
+
+
+def create_scene_sfx(scene_durations, output):
+    """Generate subtle, original scene transition accents locally (no external SFX assets)."""
+    cmd=["ffmpeg","-y","-hide_banner","-loglevel","error"]
+    starts=[]; elapsed=0.0
+    for i,duration in enumerate(scene_durations):
+        starts.append(elapsed); elapsed+=duration
+    for i,start in enumerate(starts):
+        freq=[520,660,440,740,580][i%5]
+        cmd += ["-f","lavfi","-i",f"sine=frequency={freq}:sample_rate=44100:duration=0.42"]
+    labels=[]
+    for i,start in enumerate(starts):
+        delay=int(start*1000)
+        labels.append(f"[{i}:a]volume=0.035,afade=t=in:st=0:d=0.04,afade=t=out:st=0.22:d=0.20,adelay={delay}|{delay}[s{i}]")
+    mix="".join(f"[s{i}]" for i in range(len(starts)))
+    fc=";".join(labels)+f";{mix}amix=inputs={len(starts)}:duration=longest:normalize=0,alimiter=limit=0.8[out]"
+    cmd += ["-filter_complex",fc,"-map","[out]","-c:a","aac","-b:a","96k",str(output)]
+    run(cmd)
 
 def probe_duration(path):
     out=subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(path)],text=True)
@@ -293,9 +365,11 @@ def render(fact,audio,scene_durations):
     fc += ";[vbase]null[vfinal]"
     output=OUT/"FACTVERSE_SHORT.mp4"
     music=OUT/"ambient_music.m4a"
+    sfx=OUT/"scene_sfx.m4a"
     create_ambient_music(duration,music)
-    cmd += ["-i",str(music)]
-    fc+=f";[{n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10[voicebed];[{n+1}:a]volume=0.10[amb];[voicebed][amb]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
+    create_scene_sfx(scene_durations,sfx)
+    cmd += ["-i",str(music),"-i",str(sfx)]
+    fc+=f";[{n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10[voicebed];[{n+1}:a]volume=0.10[amb];[{n+2}:a]volume=0.55[sfxbed];[voicebed][amb][sfxbed]amix=inputs=3:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
     cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd)
     make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
