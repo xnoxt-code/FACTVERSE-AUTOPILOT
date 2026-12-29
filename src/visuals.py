@@ -11,9 +11,12 @@ def query_variants(query):
     words=[w for w in re.findall(r"[A-Za-z0-9]+", query) if len(w)>2 and w.lower() not in STOP]
     variants=[query.strip()]
     if len(words)>=4:
-        variants += [" ".join(words[:4]), " ".join(words[-3:])]
+        variants += [" ".join(words[:3]), " ".join(words[-3:])]
     if len(words)>=2:
         variants += [" ".join(words[:2])]
+    # The main subject fallback is essential: long scene phrases often return no Commons hits.
+    if words:
+        variants += [words[0]]
     return list(dict.fromkeys(x for x in variants if x))
 
 def fetch_commons_images(queries, outdir):
@@ -23,7 +26,7 @@ def fetch_commons_images(queries, outdir):
     for index, query in enumerate(queries, 1):
         chosen=None
         for search_term in query_variants(query):
-            params={"action":"query","generator":"search","gsrsearch":search_term,"gsrnamespace":"6","gsrlimit":"40","prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":"1600","format":"json"}
+            params={"action":"query","generator":"search","gsrsearch":search_term,"gsrnamespace":"6","gsrlimit":"60","prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":"1600","format":"json"}
             url=API+"?"+urllib.parse.urlencode(params)
             try:
                 payload=None
@@ -61,7 +64,7 @@ def fetch_commons_images(queries, outdir):
                     break
             except Exception as exc:
                 print(f"Visual lookup failed for {search_term!r}: {exc}")
-            time.sleep(0.5)
+            time.sleep(0.25)
         if not chosen:
             print(f"No reusable Commons photo found for scene {index}: {query!r}; using original illustration.")
             results.append(None)
