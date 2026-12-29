@@ -294,7 +294,7 @@ def create_animated_overlay(fact,index,total,duration,path):
                 d.line((left+250,cy,right,cy),fill=(245,235,215,220),width=8)
         # Small animated cartoon explainer character, different pose every frame.
         bob=int(12*math.sin(2*math.pi*t))
-        x,y=850,1190+bob
+        x,y=850,1310+bob
         skin=(245,205,160,255); shirt=(*accent,255); ink=(25,27,36,255)
         # legs and shoes
         d.line((x-38,y+210,x-55,y+285),fill=ink,width=18)
@@ -579,7 +579,7 @@ def render(fact,audio,scene_durations):
     create_ambient_music(duration,music)
     create_scene_sfx(scene_durations,sfx)
     cmd += ["-i",str(music),"-i",str(sfx)]
-    fc+=f";[{2*n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10[voicebed];[{2*n+1}:a]volume=0.80[amb];[{2*n+2}:a]volume=0.80[sfxbed];[voicebed][amb][sfxbed]amix=inputs=3:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[aout]"
+    fc+=f";[{2*n}:a]highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=10[voicebed];[{2*n+1}:a]volume=0.80[amb];[{2*n+2}:a]volume=2.00[sfxbed];[voicebed][amb][sfxbed]amix=inputs=3:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[aout]"
     cmd += ["-filter_complex",fc,"-map","[vfinal]","-map","[aout]","-c:v","libx264","-preset","medium","-tune","stillimage","-threads","2","-crf","19","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-t",f"{duration:.3f}","-movflags","+faststart",str(output)]
     run(cmd)
     make_thumbnail(fact,scene_files[0],OUT/"THUMBNAIL.jpg")
