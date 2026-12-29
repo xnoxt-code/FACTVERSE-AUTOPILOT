@@ -13,7 +13,7 @@ permissions:
   contents: write
 concurrency:
   group: factverse-daily-short
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   make-short:
     runs-on: ubuntu-latest
