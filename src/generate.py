@@ -264,10 +264,36 @@ def create_animated_overlay(fact,index,total,duration,path):
                     d.polygon([(x,y-48),(x+48,y),(x,y+48),(x-48,y)],fill=(195,145,90,225),outline=(255,240,215,245))
                 d.arc((270,780,810,1120),int(360*t),int(360*t+230),fill=(255,220,160,230),width=10)
         elif fact["id"]=="sharks-older-trees":
-            x=170+int(740*t)
-            d.line((170,940,910,940),fill=(235,235,225,210),width=8)
-            d.ellipse((x-28,912,x+28,968),fill=(*accent,245),outline=(255,255,255,245),width=5)
-            d.polygon([(x,980),(x-18,950),(x+18,950)],fill=(*accent,245))
+            if index == 1:
+                x=170+int(740*t)
+                d.line((170,940,910,940),fill=(235,235,225,210),width=8)
+                d.ellipse((x-28,912,x+28,968),fill=(*accent,245),outline=(255,255,255,245),width=5)
+                d.polygon([(x,980),(x-18,950),(x+18,950)],fill=(*accent,245))
+            elif index == 2:
+                pulse=1+0.15*math.sin(2*math.pi*t)
+                r=int(90*pulse)
+                d.polygon([(cx,cy-r),(cx-r,cy+100),(cx+r,cy+100)],fill=(110,155,180,215),outline=(245,235,215,245))
+                d.arc((cx-r-35,cy-r-35,cx+r+35,cy+r+130),int(360*t),int(360*t+230),fill=(*accent,245),width=12)
+            elif index == 3:
+                for j in range(4):
+                    x=300+j*160
+                    r=34+int(10*math.sin(2*math.pi*t+j))
+                    d.ellipse((x-r,cy-r,x+r,cy+r),outline=(245,235,215,230),width=7)
+                marker=170+int(740*t)
+                d.line((170,1080,910,1080),fill=(*accent,230),width=9)
+                d.ellipse((marker-18,1062,marker+18,1098),fill=(245,220,165,245))
+            elif index == 4:
+                for j in range(5):
+                    x=250+j*145
+                    height=190+int(35*math.sin(2*math.pi*t+j*0.7))
+                    d.line((x,cy+140,x,cy+140-height),fill=(135,175,125,230),width=18)
+                    d.polygon([(x,cy+140-height-75),(x-62,cy+140-height+5),(x+62,cy+140-height+5)],fill=(75,135,105,220),outline=(235,225,195,230))
+            else:
+                left=150+int(20*math.sin(2*math.pi*t))
+                right=780+int(80*math.sin(2*math.pi*t))
+                d.ellipse((left,cy-125,left+250,cy+125),outline=(90,170,205,240),width=13)
+                d.ellipse((right,cy-85,right+170,cy+85),outline=(235,190,120,240),width=13)
+                d.line((left+250,cy,right,cy),fill=(245,235,215,220),width=8)
         # Small animated cartoon explainer character, different pose every frame.
         bob=int(12*math.sin(2*math.pi*t))
         x,y=850,1190+bob
