@@ -93,7 +93,8 @@ def draw_subject(draw, fact_id, center=(800,520)):
     else: draw.ellipse((x-140,y-140,x+140,y+140),outline=gold,width=6)
 
 
-def draw_scene_overlay(im,fact,index,total):
+    draw_scene_overlay(im,fact,index,total)
+    # Keep most of the real photograph or original illustration visible; reserve only a slim lower subtitle band.
     """Add fact-specific editorial diagrams on top of photos or illustrations."""
     d=ImageDraw.Draw(im,"RGBA")
     gold=(246,190,83,235); white=(245,245,238,225); blue=(90,180,235,225)
