@@ -494,7 +494,7 @@ def main():
         for i,w in enumerate(weights): run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","lavfi","-i",f"sine=frequency={220+i*15}:sample_rate=44100:duration={total*w/sum(weights):.3f}","-q:a","5",str(paths[i])])
         voice="synthetic test audio — NOT Hindi TTS"
     else: voice=asyncio.run(create_voice_segments(scenes,segment_dir))
-    if not args.mock_audio and not voice.startswith(("Hindi TTS (","Hindi TTS delivery","Hindi TTS fallback","Hindi TTS emergency fallback")):
+    if not args.mock_audio and not voice.startswith(("Microsoft Edge Neural Hindi","Google gTTS Hindi fallback","Hindi TTS (","Hindi TTS delivery","Hindi TTS fallback","Hindi TTS emergency fallback")):
         raise RuntimeError("Voice quality gate failed: a real Hindi TTS provider is required.")
     # Build scene timings from the measured mastered MP3, not a hard-coded speed ratio.
     raw_segment_durations=[probe_duration(p) for p in paths]
